@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><title>Interia</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https: http: data:">
+<link rel="stylesheet" href="../assets/fonts.css"><link rel="stylesheet" href="ui.css">
+</head>
+<body>
+<div id="art" aria-hidden="true"></div>
+<header id="strip"><div id="tabs" role="tablist" aria-label="Вкладки"></div><button id="newtab" class="ib" title="Новая вкладка (Ctrl+T)" aria-label="Новая вкладка"></button><div class="grab"></div></header>
+<nav id="toolbar" aria-label="Навигация">
+  <div id="nav"></div>
+  <form id="address" autocomplete="off"><button type="button" id="site" class="ib" title="Сведения о сайте" aria-label="Сведения о сайте"></button><input id="url" type="text" spellcheck="false" placeholder="Поиск или адрес сайта" aria-label="Поиск или адрес сайта"><div id="inaddr"></div></form>
+  <div id="tools"></div>
+</nav>
+<div id="bars"></div>
+<div id="main"><aside id="side"></aside><main id="slot"><div id="split" role="separator" aria-label="Граница между страницами" tabindex="0" hidden></div></main><aside id="panel" aria-label="Боковая панель"><div id="pbody"></div><div id="rail" role="tablist" aria-orientation="vertical"></div></aside></div>
+<script src="../shared/theme.js"></script><script src="ui.js"></script><script src="panel.js"></script>
+</body></html>

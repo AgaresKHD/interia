@@ -1,0 +1,15 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'">
+<link rel="stylesheet" href="../assets/fonts.css">
+<style>
+*{box-sizing:border-box;margin:0}html,body{height:100%;background:transparent;overflow:hidden}
+body{font:14px/1.4 var(--font,Onest);color:var(--text);user-select:none;-webkit-user-select:none;cursor:default}
+#list{margin:2px 12px 0;padding:5px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 18px -6px rgb(12 4 24/.5)}
+.i{display:flex;align-items:center;gap:12px;height:40px;padding:0 12px;border-radius:10px;white-space:nowrap}
+.i:hover{background:var(--raise)}.i.on{background:var(--soft);color:var(--onSoft)}
+.i b{font-weight:500;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}.i span{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;flex:1 1 0;min-width:0}.i.on span{color:inherit;opacity:.85}
+svg{width:18px;height:18px;fill:currentColor;flex:none}svg [opacity]{fill:var(--accent);opacity:.45}.on svg [opacity]{fill:currentColor}
+[hidden]{display:none!important}
+#toast{display:flex;align-items:center;gap:10px;margin:4px auto 0;width:fit-content;max-width:calc(100% - 24px);background:var(--accent);color:var(--onAccent);font-weight:600;padding:6px 18px 6px 8px;border-radius:22px;box-shadow:0 6px 14px -4px rgb(12 4 24/.5)}
+#toast img{width:46px;height:33px;flex:none}#toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style></head><body><div id="list" hidden></div><div id="toast" role="status" hidden><img src="../assets/art/cat.webp" alt=""><span></span></div><script src="overlay.js"></script></body></html>

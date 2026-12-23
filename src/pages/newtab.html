@@ -1,0 +1,12 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Новая вкладка</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'">
+<link rel="stylesheet" href="/assets/fonts.css"><link rel="stylesheet" href="/newtab.css"></head>
+<body><div id="wall"></div><canvas id="fx" aria-hidden="true"></canvas>
+<main><div id="clock"><time id="time"></time><p id="date"></p></div>
+<form id="s"><svg id="sic" aria-hidden="true"></svg><input id="q" autocomplete="off" spellcheck="false" aria-label="Поиск или адрес сайта">
+<button type="button" id="cat" aria-label="Разбудить или усыпить кота"><img id="awake" src="/assets/art/cat.webp" alt="" draggable="false"><img id="sleep" src="/assets/art/cat-sleep.webp" alt="" draggable="false"></button></form>
+<p id="priv" hidden>История этой вкладки не сохранится, а куки исчезнут, когда вы закроете браузер. Скачанные файлы и заметки останутся.</p>
+<div id="links"></div>
+<form id="add" hidden><input name="url" placeholder="Адрес сайта" aria-label="Адрес сайта" required><input name="title" placeholder="Название" aria-label="Название" maxlength="40"><button>Добавить</button><button type="button" id="no">Отмена</button><p id="err" role="alert"></p></form>
+<div id="cards"><section id="weather" class="card" aria-label="Погода"></section><section id="tasks" class="card" aria-label="Дела"></section><section id="timer" class="card" aria-label="Таймер"></section></div></main>
+<script src="/theme.js"></script><script src="/fx.js"></script><script src="/newtab.js"></script></body></html>

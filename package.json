@@ -1,0 +1,29 @@
+{
+  "name": "interia",
+  "productName": "Interia",
+  "version": "1.2.0",
+  "description": "Фиолетовый браузер на Chromium",
+  "main": "src/main/main.js",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "pack:win": "node scripts/pack.mjs win32 x64",
+    "pack:mac": "node scripts/pack.mjs darwin arm64",
+    "pack:linux": "node scripts/pack.mjs linux x64",
+    "installer": "electron-builder --config electron-builder.config.cjs --win --publish never"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "author": "Interia"
+}

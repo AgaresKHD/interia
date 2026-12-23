@@ -1,0 +1,8 @@
+const p = new URLSearchParams(location.search), code = p.get('code'), n = +code, $ = (i) => document.getElementById(i); let host = ''; try { host = new URL(p.get('url')).host; } catch {}
+const M = n === -105 || n === -137 ? ['Сайт не найден', `Адрес ${host} не существует или в нём опечатка.`] : n === -106 ? ['Нет интернета', 'Проверьте подключение к сети и попробуйте ещё раз.'] : n === -102 ? ['Сайт не отвечает', `${host} отклонил подключение.`]
+  : n === -7 || n === -118 ? ['Сайт отвечает слишком долго', 'Возможно, он перегружен. Попробуйте чуть позже.'] : n <= -200 && n > -300 ? ['Соединение с сайтом небезопасно', `Сертификат ${host} не прошёл проверку: данные могут перехватить. Interia не открывает такие страницы.`]
+  : n === -310 ? ['Сайт зациклил переадресацию', 'Может помочь удаление данных этого сайта через замок в адресной строке.'] : code === 'crash' ? ['Страница упала', 'Ей могло не хватить памяти. Другие вкладки работают как прежде.'] : ['Страница не открылась', `Не удалось загрузить ${host || 'адрес'}.`];
+$('h').textContent = M[0]; $('t').textContent = M[1]; $('u').textContent = p.get('url'); $('c').textContent = [p.get('desc'), code].filter(Boolean).join(' · ');
+$('r').onclick = () => interiaPage.retry(); $('b').onclick = () => interiaPage.back();
+if (/^https:/.test(p.get('url')) && (n > -200 || n <= -300) && n !== -105 && n !== -106) { $('http').hidden = false; $('http').onclick = () => interiaPage.retry(true); }
+const theme = (d) => { for (const k in d.tokens) document.documentElement.style.setProperty('--' + k, d.tokens[k]); }; interiaPage.onData(theme); interiaPage.data().then(theme);
