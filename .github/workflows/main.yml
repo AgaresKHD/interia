@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency: release
 jobs:
   windows:
     runs-on: windows-latest
@@ -24,10 +25,21 @@ jobs:
         id: ver
         run: |
           V=$(node -p "require('./package.json').version")
-          if gh release view "v$V" > /dev/null 2>&1; then echo "new=no" >> "$GITHUB_OUTPUT"; echo "Версия $V уже выпущена"; else echo "new=yes" >> "$GITHUB_OUTPUT"; fi
+          FILES=$(gh release view "v$V" --json assets --jq '.assets[].name' 2>/dev/null || true)
+          echo "v=$V" >> "$GITHUB_OUTPUT"
+          case "$FILES" in
+            *latest.yml*) echo "new=no" >> "$GITHUB_OUTPUT"; echo "Версия $V уже выпущена" ;;
+            *) echo "new=yes" >> "$GITHUB_OUTPUT" ;;
+          esac
       - if: steps.ver.outputs.new == 'yes'
         run: npm install --no-audit --no-fund
       - if: steps.ver.outputs.new == 'yes'
         run: npm test
       - if: steps.ver.outputs.new == 'yes'
-        run: npx electron-builder --config electron-builder.config.cjs --win --publish always
+        run: npx electron-builder --config electron-builder.config.cjs --win --publish never
+      - name: Выложить в Releases
+        if: steps.ver.outputs.new == 'yes'
+        run: |
+          V="${{ steps.ver.outputs.v }}"
+          gh release delete "v$V" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "v$V" --target "$GITHUB_SHA" --title "Interia $V" --notes "Скачайте Interia-Setup-$V.exe" "release/Interia-Setup-$V.exe" "release/Interia-Setup-$V.exe.blockmap" release/latest.yml
