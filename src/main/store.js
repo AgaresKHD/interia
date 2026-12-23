@@ -1,9 +1,10 @@
 const { app } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const { KINDS } = require('../shared/pets');
 
 const DEFAULTS = {
-  ver: 2,
+  ver: 3,
   design: {
     preset: 'amethyst', mode: 'dark', hue: 305, vivid: 70, depth: 55,
     tabs: 'top', tabShape: 'arch', density: 'cozy', frame: 8, radius: 12, font: 'onest',
@@ -22,7 +23,8 @@ const DEFAULTS = {
   dark: { sites: [] },
   reader: { size: 19, serif: true },
   widgets: { weather: true, tasks: true, timer: true },
-  pet: { on: true, out: true, roam: true, talk: true, size: 'm', name: 'Ирис' },
+  pet: { on: true, out: true, roam: true, talk: true, size: 'm', kind: 'cat', cheeky: 'off', names: Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, v.name])), tints: Object.fromEntries(Object.keys(KINDS).map((k) => [k, ''])) },
+  account: { settings: true, bookmarks: true, url: '', key: '' },
   weather: { name: '', lat: 0, lon: 0 },
   timer: { work: 25, rest: 5 },
   shortcuts: [
@@ -35,7 +37,7 @@ const DEFAULTS = {
   panel: { open: true, section: 'design' },
 };
 
-const files = {};
+const files = {}, missing = new Set();
 const timers = {};
 const dir = () => app.getPath('userData');
 
@@ -44,6 +46,7 @@ function read(name, fallback) {
   const p = path.join(dir(), name + '.json');
   try { files[name] = JSON.parse(fs.readFileSync(p, 'utf8')); }
   catch (e) {
+    missing.add(name);
     // Повреждённый файл не затираем молча, а откладываем в сторону.
     if (e.code !== 'ENOENT') { try { fs.renameSync(p, p + '.broken'); } catch {} }
     files[name] = structuredClone(fallback);
@@ -62,6 +65,8 @@ function flush(name) {
 function save(name) { if (!timers[name]) timers[name] = setTimeout(() => flush(name), 400); }
 function flushAll() { Object.keys(timers).forEach(flush); }
 
+// Файла в этот запуск не было или он не прочитался. found: содержимое восстановлено.
+const lost = (name) => missing.has(name), found = (name) => missing.delete(name);
 const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
 // Берём из сохранённого только известные ключи верного типа.
 function merge(def, val) {
@@ -73,10 +78,13 @@ function merge(def, val) {
 }
 // Настройки первой версии: прежних фонов больше нет, а переводчик теперь выбирается сам.
 function upgrade(s) {
-  if (!isObj(s) || !isObj(s.design) || s.ver >= 2) return s;
+  if (!isObj(s) || !isObj(s.design)) return s;
+  // Раньше был только кот, и имя было одно.
+  if (!(s.ver >= 3) && isObj(s.pet) && typeof s.pet.name === 'string') s.pet.names = { cat: s.pet.name };
+  if (s.ver >= 2) { s.ver = 3; return s; }
   const w = { arches: 'sakura', dunes: 'comet', light: 'clouds' }; s.design.wallpaper = w[s.design.wallpaper] || s.design.wallpaper;
   if (isObj(s.sel) && s.sel.provider === 'google') s.sel.provider = 'auto';
-  s.ver = 2; return s;
+  s.ver = 3; return s;
 }
 let settings;
 function getSettings() {
@@ -96,4 +104,4 @@ function setSetting(pathStr, value) {
   save('settings');
   return true;
 }
-module.exports = { DEFAULTS, read, save, flush, flushAll, getSettings, setSetting, merge, upgrade, dir };
+module.exports = { DEFAULTS, lost, found, read, save, flush, flushAll, getSettings, setSetting, merge, upgrade, dir };

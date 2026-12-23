@@ -4,6 +4,7 @@ const [owner, repo] = (process.env.GITHUB_REPOSITORY || '').split('/');
 const { STORE_IDENTITY, STORE_PUBLISHER, STORE_PUBLISHER_NAME, STORE_APP_NAME } = process.env;
 module.exports = {
   appId: 'app.interia.browser', productName: 'Interia', asar: true, npmRebuild: false,
+  asarUnpack: ['node_modules/koffi/**', 'node_modules/@koromix/**'], // библиотека, которая двигает курсор в режиме наглости: системный модуль нельзя запустить из архива
   directories: { output: 'release', buildResources: 'src/assets' },
   files: ['src/**/*', '!src/assets/appx', 'licenses/**/*', 'package.json'],
   win: { target: [{ target: 'nsis', arch: ['x64'] }], icon: 'src/assets/icon.ico' },

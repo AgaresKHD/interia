@@ -1,6 +1,7 @@
 const { WebContentsView, session } = require('electron');
 const path = require('path');
 const { asURL, searchURL } = require('./address');
+const { agentFor } = require('./agent');
 
 const HOME = 'interia://newtab/';
 const READER = 'interia://reader/';
@@ -13,6 +14,9 @@ class Tabs {
     this.slot = { x: 0, y: 0, width: 0, height: 0 }; this.fullscreen = null; this.recent = [];
     this.split = null; // { a, b, part }: две вкладки рядом, a слева
   }
+  // Окно закрывается: вкладки ещё сообщают о себе, но трогать окно уже нельзя.
+  get over() { const w = this.ctx.win; return this.ended || !w || w.isDestroyed(); }
+  stop() { this.ended = true; clearTimeout(this.pending); }
   get active() { return this.get(this.activeId); }
   get(id) { return this.list.find((t) => t.id === id); }
   byWC(wc) { return wc && this.list.find((t) => t.view && t.view.webContents === wc); }
@@ -50,7 +54,7 @@ class Tabs {
     view.setBackgroundColor(this.bg(tab.url));
     this.ctx.win.contentView.addChildView(view);
     this.ctx.raiseOverlay();
-    const live = (f) => (...a) => { if (this.get(tab.id)) f(...a); };
+    const live = (f) => (...a) => { if (!this.over && this.get(tab.id)) f(...a); };
     const up = () => this.changed();
 
     wc.on('page-title-updated', live((_e, t) => { if (!tab.error) { tab.title = t; this.ctx.history.title(tab, t); up(); } }));
@@ -88,14 +92,17 @@ class Tabs {
     wc.on('zoom-changed', live((_e, dir) => this.zoom(tab, dir === 'in' ? 1 : -1)));
     wc.on('context-menu', live((_e, p) => this.ctx.menus.page(tab, p)));
     // Свежая страница при загрузке забирает фокус; у новой вкладки он должен остаться в адресной строке.
-    wc.on('focus', () => { if (this.paired(tab.id) && this.activeId !== tab.id && this.paired(this.activeId)) this.activate(tab.id); if (tab.wantAddress) this.ctx.focusAddress(); else this.ctx.toUI('page-focus'); });
+    wc.on('focus', () => { if (this.over) return; if (this.paired(tab.id) && this.activeId !== tab.id && this.paired(this.activeId)) this.activate(tab.id); if (tab.wantAddress) this.ctx.focusAddress(); else this.ctx.toUI('page-focus'); });
     wc.on('will-prevent-unload', live((e) => { if (this.ctx.confirmLeave()) e.preventDefault(); }));
-    wc.on('destroyed', () => { if (this.get(tab.id)) this.remove(tab); });
+    wc.on('destroyed', live(() => this.remove(tab)));
     this.guard(wc, tab);
   }
   // Общие правила для вкладок и всплывающих окон.
   guard(wc, tab) {
     const priv = tab.private;
+    // Имя браузера в самой странице должно совпадать с тем, что ушло в запросе.
+    // Менять его посреди перехода нельзя, Chromium от этого падает, поэтому только когда страница уже сменилась.
+    wc.on('did-navigate', (_e, url) => { const ua = agentFor(url); if (!wc.isDestroyed() && wc.getUserAgent() !== ua) wc.setUserAgent(ua); });
     wc.on('will-navigate', (d) => { if (/^interia:/.test(d.url) && !wc.getURL().startsWith('interia:')) d.preventDefault(); });
     wc.setWindowOpenHandler(({ url, disposition }) => {
       if (/^(interia|file):/.test(url) && !wc.getURL().startsWith(url.split(':')[0] + ':')) return { action: 'deny' };
@@ -133,7 +140,7 @@ class Tabs {
   }
   focus() { this.active?.view?.webContents.focus(); }
   activate(id, o = {}) {
-    const tab = this.get(id); if (!tab) return;
+    const tab = this.get(id); if (this.over || !tab) return;
     this.activeId = id;
     this.recent = [id, ...this.recent.filter((x) => x !== id)];
     this.wake(tab);
@@ -149,7 +156,7 @@ class Tabs {
   // Что сейчас видно: одна вкладка или пара. Во весь экран всегда разворачивается одна.
   shown() { const t = this.active; return !t ? [] : this.paired(t.id) && this.fullscreen !== t.id ? [this.get(this.split.a), this.get(this.split.b)] : [t]; }
   layout() {
-    const t = this.active; if (!t?.view) return;
+    const t = this.active; if (this.over || !t?.view) return;
     const [w, h] = this.ctx.win.getContentSize(), s = this.slot, r = s.radius || 0, on = this.shown();
     if (this.split) for (const id of [this.split.a, this.split.b]) { const x = this.get(id); x?.view?.setVisible(on.includes(x)); }
     if (this.fullscreen === t.id) { t.view.setBorderRadius(0); t.view.setBounds({ x: 0, y: 0, width: w, height: h }); return; }
@@ -167,7 +174,7 @@ class Tabs {
   unpair() { if (!this.split) return; this.split = null; this.activate(this.activeId); }
   part(v) { if (this.split) { this.split.part = Math.min(0.8, Math.max(0.2, +v || 0.5)); this.layout(); this.changed(); } }
   remove(tab) {
-    const i = this.list.indexOf(tab); if (i < 0) return;
+    const i = this.list.indexOf(tab); if (this.over || i < 0) return;
     this.list.splice(i, 1); this.recent = this.recent.filter((x) => x !== tab.id);
     if (this.fullscreen === tab.id) { this.fullscreen = null; this.ctx.win.setFullScreen(false); }
     const mate = this.paired(tab.id) && this.activeId === tab.id ? (this.split.a === tab.id ? this.split.b : this.split.a) : null;
@@ -236,8 +243,8 @@ class Tabs {
     };
   }
   changed() {
-    if (this.pending) return;
-    this.pending = setTimeout(() => { this.pending = null; if (this.ctx.quitting()) return; this.ctx.toUI('state', this.state()); this.ctx.saveSession(); }, 16);
+    if (this.pending || this.over) return;
+    this.pending = setTimeout(() => { this.pending = null; if (this.over || this.ctx.quitting()) return; this.ctx.toUI('state', this.state()); this.ctx.saveSession(); }, 16);
   }
   snapshot() {
     const l = this.list.filter((t) => !t.private);

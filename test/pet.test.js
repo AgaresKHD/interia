@@ -45,3 +45,44 @@ test('поглаживание, желания и окно поменьше', ()
   b.stats.food = 5; run(40, { roam: false }); assert.equal(ev.filter((e) => e[0] === 'say').length, 1);
   b.area = { l: 0, r: 90, floor: 300 }; run(2); assert.equal(b.y, 300); assert.equal(b.x, 45);
 });
+
+/* ---------- Наглость ---------- */
+const lure = (n, cheeky, c = { x: 300, y: 300 }) => { const m = make(n); m.b.cursor = c; m.b.next = 0; m.env = { cheeky, prank: true, roam: false }; return m; };
+test('наглость: крадётся, хватает курсор, держит его внутри себя и отпускает сам', () => {
+  for (const mode of [1, 2]) for (let n = 1; n < 6; n++) {
+    const { b, run, has, env } = lure(n, mode); assert.ok(run(20, env, () => b.act === 'steal'), 'не украл'); const x = b.x; let far = 0;
+    assert.ok(run(8, env, () => { if (b.act !== 'steal') return true; const j = b.jaws; assert.ok(Math.abs(j.x - b.x) < b.size.w / 2 && j.y < b.y && j.y > b.y - b.size.h); far = Math.max(far, Math.abs(b.x - x)); }));
+    assert.ok(far > 80, 'утащил на ' + far); assert.ok(has('say')); assert.ok(b.next > b.clock + 10, 'сразу не нападает снова');
+  }
+});
+test('наглость: рывок освобождает, медленное движение нет, нахала вырвать труднее', () => {
+  const need = (mode) => { const { b, run, env } = lure(3, mode); run(20, env, () => b.act === 'steal'); let n = 0; while (!b.struggle(40)) { n++; b.step(1 / 60, env); } assert.notEqual(b.act, 'steal'); return n; };
+  assert.ok(need(1) < 6); assert.ok(need(2) > need(1) * 3); const { b, run, env } = lure(3, 1); run(20, env, () => b.act === 'steal'); for (let i = 0; i < 60; i++) { assert.equal(b.struggle(1.5), false); b.step(1 / 60, env); }
+});
+test('наглость: не трогает курсор, когда нельзя', () => {
+  for (const e of [{ cheeky: 0 }, { prank: false }, { quiet: true }, { still: true }]) { const { b, run, env } = lure(2, 2); assert.equal(run(40, { ...env, ...e }, () => ['sneak', 'pounce', 'steal'].includes(b.act)), false, JSON.stringify(e)); }
+  const { b, run, env } = lure(2, 1); run(20, env, () => b.act === 'sneak'); run(1, { ...env, prank: false }); assert.equal(b.act, 'sit');
+  const m = lure(4, 1, { x: 300, y: 300 }); m.run(20, m.env, () => m.b.act === 'pounce'); m.b.cursor = { x: 900, y: 100 }; assert.equal(m.run(2, m.env, () => m.b.act === 'steal'), false, 'промахнулся');
+});
+
+/* ---------- Кто бывает и цвета ---------- */
+const P = require('../src/shared/pets'), fs = require('fs'), path = require('path');
+test('у каждого питомца есть все картинки и слова', () => {
+  const dir = path.join(__dirname, '../src/assets/art/pet'); for (const f of P.FILES) assert.ok(fs.existsSync(path.join(dir, f + '.webp')), f);
+  for (const k in P.KINDS) { for (const pose of ['sit', 'lie', 'sleep', 'walk1', 'happy', 'eat', 'play', 'jump', 'held']) if (k === 'cat' || pose !== 'walk1') assert.ok(P.FILES.has(P.file(k, P.picOf(k, pose))), k + pose); for (const w of ['wake', 'hop', 'steal', 'tease']) assert.ok(P.KINDS[k].words[w].length); }
+});
+test('перекраска: шкура меняется, глаза и контур нет', () => {
+  const px = (...c) => Uint8ClampedArray.from([...c, 255]), dragon = px(214, 64, 56), out = P.recolor(px(214, 64, 56), 'dragon', 'h250'); assert.ok(out[2] > out[0] + 60, [...out].join());
+  assert.deepEqual([...P.recolor(px(230, 160, 40), 'snake', 'h20')], [230, 160, 40, 255]); assert.deepEqual([...P.recolor(px(255, 244, 214), 'frog', 'black')], [255, 244, 214, 255]);
+  const w = P.recolor(px(214, 64, 56), 'dragon', 'white'); assert.ok(Math.min(w[0], w[1], w[2]) > 180); assert.deepEqual([...P.recolor(dragon.slice(), 'dragon', 'ерунда')], [...dragon]);
+});
+test('имя кота из прошлых версий не теряется', () => {
+  const load = require('module')._load; require('module')._load = (r, ...a) => (r === 'electron' ? { app: {} } : load(r, ...a)); const S = require('../src/main/store'); require('module')._load = load;
+  const s = S.merge(S.DEFAULTS, S.upgrade({ ver: 2, design: {}, pet: { name: 'Мурзик', size: 'l' } })); assert.equal(s.pet.names.cat, 'Мурзик'); assert.equal(s.pet.names.dragon, 'Лун'); assert.equal(s.pet.size, 'l'); assert.equal(P.nameOf(s.pet), 'Мурзик'); assert.equal(s.pet.cheeky, 'off');
+  assert.equal(P.nameOf({ ...s.pet, names: { ...s.pet.names, cat: ' ' } }), 'Кот');
+});
+test('Google на странице входа видит настоящее имя браузера, остальные обычное', () => {
+  const a = require('../src/main/agent'), real = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Interia/1.4.0 Chrome/156.0.8078.159 Electron/45.8.2 Safari/537.36', plain = a.setup(real);
+  assert.equal(plain, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36');
+  assert.equal(a.agentFor('https://accounts.google.com/v3/signin'), real); for (const u of ['https://mail.google.com/', 'https://accounts.google.com.evil.ru/', 'about:blank', '']) assert.equal(a.agentFor(u), plain); assert.ok(a.ours(real) && a.ours(plain) && !a.ours('curl'));
+});

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, WebContentsView, Notification, ipcMain, session, protocol, net, dialog, shell, nativeTheme, clipboard, ClipboardItem, desktopCapturer } = require('electron');
+const { app, BrowserWindow, WebContentsView, Notification, ipcMain, session, protocol, net, dialog, shell, nativeTheme, clipboard, ClipboardItem, desktopCapturer, safeStorage } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -20,15 +20,16 @@ const imp = require('./import');
 const pw = require('./passwords');
 const makeUpdater = require('./updater');
 const makePet = require('./pet');
+const agent = require('./agent');
+const makeCloud = require('./cloud');
 
 const ROOT = path.join(__dirname, '..');
 app.setName('Interia');
 if (process.env.INTERIA_DATA) app.setPath('userData', process.env.INTERIA_DATA);
 protocol.registerSchemesAsPrivileged([{ scheme: 'interia', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
-// Сайты видят обычный Chromium, без лишних подписей.
-app.userAgentFallback = app.userAgentFallback.replace(/\s(Electron|interia)\/\S+/gi, '').replace(/Chrome\/(\d+)[\d.]+/, 'Chrome/$1.0.0.0');
+app.userAgentFallback = agent.setup(app.userAgentFallback);
 
-let win, overlay, tabs, menus, updater, pet, quitting = false;
+let win, overlay, tabs, menus, updater, pet, cloud, quitting = false;
 const S = () => store.getSettings();
 const tokens = () => Theme.build(S().design);
 const icons = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/icons.json'), 'utf8'));
@@ -55,7 +56,7 @@ const bookmarks = {
   toggle(b) {
     const l = this.all(), i = l.findIndex((x) => x.url === b.url);
     if (i >= 0) l.splice(i, 1); else l.unshift({ url: b.url, title: b.title || b.url, favicon: (b.favicon || '').length < 4000 ? b.favicon : '', time: Date.now() });
-    store.save('bookmarks'); toUI('changed', 'bookmarks'); tabs.changed(); return i < 0;
+    store.save('bookmarks'); toUI('changed', 'bookmarks'); tabs.changed(); cloud?.touch(); return i < 0;
   },
 };
 const notes = {
@@ -128,14 +129,14 @@ function setupSession(ses) {
     }
     cb({});
   });
-  ses.webRequest.onBeforeSendHeaders((d, cb) => { if (S().privacy.gpc) d.requestHeaders['Sec-GPC'] = '1'; cb({ requestHeaders: d.requestHeaders }); });
+  ses.webRequest.onBeforeSendHeaders((d, cb) => { const h = d.requestHeaders, ua = h['User-Agent']; if (S().privacy.gpc) h['Sec-GPC'] = '1'; if (agent.ours(ua)) h['User-Agent'] = agent.agentFor(d.url); cb({ requestHeaders: h }); });
   ses.on('will-download', (_e, item, wc) => downloads.start(item, wc, ses !== session.defaultSession));
   ses.protocol.handle('interia', (req) => {
     const u = new URL(req.url);
     const name = path.basename(u.pathname) || 'index.html';
     let f;
     if (u.pathname.startsWith('/assets/')) f = path.join(ROOT, 'assets', path.normalize(u.pathname.slice(8)).replace(/^(\.\.[\\/])+/, ''));
-    else if (u.pathname === '/theme.js') f = path.join(ROOT, 'shared/theme.js');
+    else if (['/theme.js', '/pets.js'].includes(u.pathname)) f = path.join(ROOT, 'shared' + u.pathname);
     else if (u.pathname === '/wallpaper') f = path.join(store.dir(), 'wallpaper');
     else if (['newtab', 'error', 'reader'].includes(u.host)) f = path.join(ROOT, 'pages', name === 'index.html' ? u.host + '.html' : name);
     if (!f || (!f.startsWith(ROOT) && !f.startsWith(store.dir())) || !fs.existsSync(f)) return new Response('Нет такой страницы', { status: 404 });
@@ -247,7 +248,7 @@ const importUI = {
   },
   forget() { if (!lastFile) return false; try { fs.unlinkSync(lastFile); lastFile = null; return true; } catch { return false; } },
 };
-function addBookmarks(l) { const n = imp.mergeBookmarks(bookmarks.all(), l); store.save('bookmarks'); toUI('changed', 'bookmarks'); tabs.changed(); return n; }
+function addBookmarks(l) { const n = imp.mergeBookmarks(bookmarks.all(), l); store.save('bookmarks'); cloud?.touch(); toUI('changed', 'bookmarks'); tabs.changed(); return n; }
 async function importFile(what, file) {
   if (/\.zip$/i.test(file)) return { error: 'Это архив. Сохраните пароли ещё раз и выберите «В текстовый файл».' };
   let text; try { if (fs.statSync(file).size > 5e7) throw 0; text = fs.readFileSync(file, 'utf8'); } catch { return { error: 'Файл не читается' }; }
@@ -280,7 +281,7 @@ function toast(text) {
 
 /* ---------- Действия ---------- */
 const act = {
-  focusAddress() { win.webContents.focus(); toUI('focus-address'); },
+  focusAddress() { if (closed()) return; win.webContents.focus(); toUI('focus-address'); },
   find() { win.webContents.focus(); toUI('find'); },
   star() { const t = tabs.active; if (t && /^(https?|file):/.test(t.url) && !t.error) toast(bookmarks.toggle(t) ? 'Добавлено в закладки' : 'Удалено из закладок'); },
   translatePage() {
@@ -352,7 +353,7 @@ const timer = makeTimer({
     toast(text); if (Notification.isSupported()) new Notification({ title: 'Interia', body: text, icon: path.join(ROOT, 'assets/icon.png') }).show();
   },
 });
-function set(p, v) { const dark = S().dark.sites; if (store.setSetting(p, v)) { applySettings(p); if (p.startsWith('dark')) applyDark(dark); } }
+function set(p, v) { const dark = S().dark.sites; if (store.setSetting(p, v)) { cloud?.touch(); applySettings(p); if (p.startsWith('dark')) applyDark(dark); } }
 function applySettings(p = '') {
   if (closed()) return;
   const s = S();
@@ -367,7 +368,7 @@ function applySettings(p = '') {
 }
 // Значок сайта ищется по адресу, от точного поддомена к общему: mail.google.com раньше google.com.
 function brandOf(url) { let h = ''; try { h = new URL(url).hostname; } catch {} for (; h.includes('.'); h = h.slice(h.indexOf('.') + 1)) if (brands.hosts[h]) return brands.icons[brands.hosts[h]]; return null; }
-const newtabData = (tab) => ({ tokens: tokens(), design: S().design, shortcuts: S().shortcuts.map((x) => ({ ...x, brand: brandOf(x.url) })), engine: ENGINES[S().general.engine].name, private: !!tab?.private, icons, widgets: S().widgets, city: S().weather.name, tasks: store.read('tasks', []), timer: timer.state(), reader: S().reader, pet: { on: S().pet.on, out: S().pet.out, name: S().pet.name } });
+const newtabData = (tab) => ({ tokens: tokens(), design: S().design, shortcuts: S().shortcuts.map((x) => ({ ...x, brand: brandOf(x.url) })), engine: ENGINES[S().general.engine].name, private: !!tab?.private, icons, widgets: S().widgets, city: S().weather.name, tasks: store.read('tasks', []), timer: timer.state(), reader: S().reader, pet: S().pet });
 function pushNewtabs() { if (closed()) return; for (const t of tabs.list) if (t.view && t.view.webContents.getURL().startsWith('interia:')) { t.view.setBackgroundColor(tokens().frame); send(t.view.webContents, 'newtab:data', newtabData(t)); } }
 
 /* ---------- Подсказки в адресной строке ---------- */
@@ -401,11 +402,13 @@ function onUI(ch, f) {
   const ok = (e) => win && (e.sender === win.webContents || e.sender === overlay?.webContents);
   ipcMain.handle('ui:' + ch, (e, ...a) => { if (!ok(e)) throw new Error('Нет доступа'); return f(...a); });
 }
+const CLOUD = { in: 'signIn', up: 'signUp', out: 'signOut', pass: 'password', forget: 'forget', connect: 'connect', disconnect: 'disconnect', sync: 'sync' };
 function registerUI() {
   const at = (p) => (p ? { x: Math.round(p.x), y: Math.round(p.y) } : undefined);
   for (const [k, f] of Object.entries(passwordUI)) onUI('pw-' + k, f);
   for (const [k, f] of Object.entries(importUI)) onUI('import-' + k, f);
   onUI('update', (what) => { if (!updater) return { on: false }; if (['check', 'load', 'install'].includes(what)) updater[what](); return updater.state(); });
+  onUI('cloud', async (what, ...a) => { if (!cloud) return { state: {} }; const f = Object.hasOwn(CLOUD, what) && cloud[CLOUD[what]]; const r = f ? await f(...a) : {}; return { ...r, state: cloud.state() }; });
   onUI('init', () => ({ settings: S(), icons, state: tabs.state(), platform: process.platform, engines: Object.fromEntries(Object.entries(ENGINES).map(([k, v]) => [k, v.name])), version: app.getVersion(), chrome: process.versions.chrome }));
   onUI('set', (p, v) => set(p, v));
   onUI('slot', (r) => { const n = (x) => Math.max(0, Math.round(+x || 0)); tabs.slot = { x: n(r.x), y: n(r.y), width: n(r.width), height: n(r.height), radius: n(r.radius) }; tabs.layout(); pet?.wake(); });
@@ -556,7 +559,7 @@ function createWindow() {
   win.on('resize', () => { tabs.layout(); pet?.wake(); saveBounds(); }); win.on('move', saveBounds);
   win.on('enter-full-screen', () => toUI('fullscreen', true)); win.on('leave-full-screen', () => { toUI('fullscreen', false); tabs.fullscreen = null; tabs.layout(); });
   win.on('close', () => { if (!quitting) { quitting = true; Object.assign(store.read('session', {}), tabs.snapshot()); store.save('session'); store.flushAll(); } });
-  win.on('closed', () => { pet?.stop(); clearTimeout(toastTimer); for (const w of BrowserWindow.getAllWindows()) w.destroy(); app.quit(); });
+  win.on('closed', () => { pet?.stop(); tabs.stop(); cloud?.stop(); clearTimeout(toastTimer); for (const w of BrowserWindow.getAllWindows()) w.destroy(); app.quit(); });
   const reveal = () => { if (win && !win.isDestroyed() && !win.isVisible()) win.show(); }; onUI('ready', () => { reveal(); if (tabs.active?.url === HOME) act.focusAddress(); }); setTimeout(reveal, 4000);
   win.webContents.loadFile(path.join(ROOT, 'ui/index.html'));
   nativeTheme.themeSource = S().design.mode;
@@ -571,6 +574,12 @@ function openStart() {
   } else if (!urls.length) tabs.create(asURL(S().general.home) || HOME);
   urls.forEach((u) => tabs.create(u));
 }
+
+// Последняя страховка: ошибка попадает в журнал, а окно о ней не выскакивает, когда человек уже закрыл браузер.
+process.on('uncaughtException', (e) => {
+  console.error('UNC', e); try { fs.appendFileSync(path.join(store.dir(), 'errors.log'), `${new Date().toISOString()} ${app.getVersion()} ${e?.stack || e}\n`); } catch {}
+  if (!quitting && !closed()) dialog.showErrorBox('В Interia произошла ошибка', String(e?.stack || e).slice(0, 1500));
+});
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
@@ -597,9 +606,10 @@ else {
     store.read('downloads', []).forEach((d) => { if (d.state === 'progress' || d.state === 'paused') d.state = 'interrupted'; });
     setupSession(session.defaultSession); setupSession(session.fromPartition(PARTITION_PRIVATE));
     createWindow(); openStart();
-    pet = makePet({ win, tabs, settings: S, set, store, bubble, raise: raiseOverlay, popup: (l, p) => menus.popup(l, p), toUI });
+    pet = makePet({ win, tabs, settings: S, set, store, bubble, raise: raiseOverlay, busy: () => overlayMode === 'suggest' || prompts.items.length > 0, popup: (l, p) => menus.popup(l, p), toUI });
     win.once('show', () => pet.start());
+    cloud = makeCloud({ store, safeStorage, fetch: net.fetch.bind(net), config: path.join(ROOT, 'cloud.json'), set, bookmarksChanged: () => { store.save('bookmarks'); toUI('changed', 'bookmarks'); tabs.changed(); }, changed: () => { toUI('cloud', cloud?.state()); toUI('settings', S()); } }); cloud.start();
     updater = makeUpdater({ settings: S, toast, changed: () => toUI('update', updater.state()) });
-    if (!app.isPackaged && process.env.INTERIA_TEST) require(process.env.INTERIA_TEST)({ win, overlay, tabs, set, store, act, prompts, notes, importFile, importUI, pw, updater, makeUpdater, toUI, toast, S, pet });
+    if (!app.isPackaged && process.env.INTERIA_TEST) require(process.env.INTERIA_TEST)({ win, overlay, tabs, set, store, act, prompts, notes, importFile, importUI, pw, updater, makeUpdater, toUI, toast, S, pet, cloud, makeCloud });
   });
 }

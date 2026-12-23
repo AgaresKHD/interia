@@ -2,9 +2,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'">
 <style>
 *{margin:0;box-sizing:border-box}html,body{height:100%;background:transparent;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
-#cat,#toy{position:absolute;inset:0;cursor:grab}#cat:active,#toy:active{cursor:grabbing}
+#pet,#toy{position:absolute;inset:0;cursor:grab}#pet:active,#toy:active{cursor:grabbing}
 #turn,#body{position:absolute;inset:0;transform-origin:50% 100%}
-#body img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;visibility:hidden;pointer-events:none}#body img.on{visibility:visible}
+#body canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;visibility:hidden;pointer-events:none}#body canvas.on{visibility:visible}
 #toy img{position:absolute;left:6px;top:8px;width:44px;height:44px;object-fit:contain;pointer-events:none}
 #toy.cookie img{left:10px;top:18px;width:36px;height:36px}
 #z{position:absolute;right:16%;top:20%;color:#fff;font:700 15px system-ui;text-shadow:0 0 3px #4a2a78,0 1px 2px #4a2a78,0 0 1px #4a2a78}[hidden]{display:none!important}
@@ -14,7 +14,16 @@
 .play #body{animation:wig .16s linear infinite alternate}.held #body{transform-origin:50% 25%;animation:dangle .7s ease-in-out infinite alternate}
 .land #body{animation:land .28s ease-out}#z{animation:zz 3s ease-in-out infinite}
 .walk #body{animation:bob .38s ease-in-out infinite}.run #body{animation:bob .22s ease-in-out infinite}
+
+/* Походка: кролик и лягушка скачут, змея волнится, дракон парит. */
+.hop.walk #body{animation:leap .52s cubic-bezier(.35,0,.65,1) infinite}.hop.run #body{animation:leap .34s cubic-bezier(.35,0,.65,1) infinite}
+.slide.walk #body{animation:crawl .9s ease-in-out infinite}.slide.run #body{animation:crawl .42s ease-in-out infinite}
+.float.walk #body,.float.run #body{animation:fly 1.5s ease-in-out infinite}.float.run #body{animation-duration:.8s}
+.lie:not(.legs) #body{animation-duration:5s}
+@keyframes leap{0%,100%{transform:translateY(0) rotate(4deg) scale(1.02,.96)}20%{transform:translateY(-7%) rotate(-7deg)}50%{transform:translateY(-15%) rotate(0)}80%{transform:translateY(-6%) rotate(7deg)}}
+@keyframes crawl{0%,100%{transform:scaleX(1) skewX(0)}30%{transform:scale(.93,1.06) skewX(-2deg)}70%{transform:scale(1.02,.97) skewX(2deg)}}
+@keyframes fly{0%,100%{transform:translateY(-4%) rotate(-2deg)}50%{transform:translateY(-14%) rotate(2.5deg)}}
 @keyframes br{50%{transform:scaleY(1.022)}}@keyframes sway{from{transform:rotate(-2.5deg)}to{transform:rotate(2.5deg)}}@keyframes munch{to{transform:scaleY(.972)}}
 @keyframes wig{from{transform:translateX(-1px)}to{transform:translateX(1.5px)}}@keyframes dangle{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
 @keyframes land{0%{transform:scale(1.1,.84)}60%{transform:scale(.97,1.03)}}@keyframes bob{50%{transform:translateY(-2px)}}@keyframes zz{0%{opacity:0;transform:translate(-4px,6px) scale(.7)}40%{opacity:1}100%{opacity:0;transform:translate(6px,-14px) scale(1.1)}}}
-</style></head><body><div id="cat" hidden><div id="turn"><div id="body"></div></div><span id="z" hidden>z</span></div><div id="toy" hidden><img alt=""></div><script src="pet.js"></script></body></html>
+</style></head><body><div id="pet" hidden><div id="turn"><div id="body"></div></div><span id="z" hidden>z</span></div><div id="toy" hidden><img alt=""></div><script src="../shared/pets.js"></script><script src="pet.js"></script></body></html>

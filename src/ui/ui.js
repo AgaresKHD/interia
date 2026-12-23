@@ -48,14 +48,15 @@ function buttons() {
   $('#home').hidden = !b.home; $('#rd').hidden = !b.reader || !/^https?:/.test(t?.url || '') || t.error; $('#tr').hidden = !b.translate || !t?.url; $('#star').hidden = !b.star || !t?.url; $('#dl').hidden = !b.downloads && !$('#dl').querySelector('i'); $('#nt').hidden = !b.notes; petButton();
   $('#shield').hidden = !b.shield || !t?.blocked; $('#zoom').hidden = !t || t.zoom === 100;
 }
-function petButton() { const e = $('#pb'), p = S.pet; e.hidden = !p.on || !S.design.buttons.pet; const src = `../assets/art/pet/${p.out ? 'house' : 'house-in'}-s.webp`; if (e.dataset.s !== src) { e.dataset.s = src; e.firstElementChild.src = src; } const n = p.name || 'Кот'; e.title = p.out ? `${n} гуляет. Щёлкните, чтобы открыть меню` : `${n} дома. Щёлкните, чтобы открыть меню`; }
+const petArt = (f) => api.call('art', f);
+function petButton() { const e = $('#pb'), p = S.pet; e.hidden = !p.on || !S.design.buttons.pet; InteriaPets.drawHouse(petArt, e.firstElementChild, p, 72).catch(() => {}); const n = InteriaPets.nameOf(p); e.title = p.out ? `${n} гуляет. Щёлкните, чтобы открыть меню` : `${n} дома. Щёлкните, чтобы открыть меню`; }
 const active = () => st.tabs.find((t) => t.id === st.activeId);
 function build() {
   $('#nav').append(ib('arrow-left', 'Назад (Alt+←)', () => api.call('tab', 'back'), { id: 'back' }), ib('arrow-right', 'Вперёд (Alt+→)', () => api.call('tab', 'forward'), { id: 'fwd' }),
     ib('rotate-cw', 'Обновить (Ctrl+R)', () => api.call('tab', active()?.loading ? 'stop' : 'reload'), { id: 'rel' }), ib('house', 'Домой', () => api.call('tab', 'home'), { id: 'home' }));
   $('#inaddr').append(h('button', { type: 'button', className: 'ib', id: 'zoom', title: 'Вернуть 100%', onclick: () => api.call('tab', 'zoom0') }), h('button', { type: 'button', className: 'ib', id: 'shield', title: 'Заблокированные запросы', onclick: (e) => api.call('menu', 'site', below(e.currentTarget)) }, ic('shield-check'), h('span')),
     ib('reader', 'Режим чтения (F9)', () => api.call('act', 'reader'), { id: 'rd' }), ib('languages', 'Перевести страницу (Ctrl+Shift+E)', () => api.call('act', 'translate'), { id: 'tr' }), ib('star', 'В закладки (Ctrl+D)', () => api.call('act', 'star'), { id: 'star' }));
-  $('#tools').append(h('button', { type: 'button', className: 'ib', id: 'pb', ariaLabel: 'Домик кота', onclick: (e) => api.call('pet', 'menu', below(e.currentTarget)) }, h('img', { alt: '', draggable: false })), ib('notebook-pen', 'Заметки', () => openPanel('notes', true), { id: 'nt' }), ib('download', 'Загрузки (Ctrl+J)', () => openPanel('downloads', true), { id: 'dl' }),
+  $('#tools').append(h('button', { type: 'button', className: 'ib', id: 'pb', ariaLabel: 'Домик питомца', onclick: (e) => api.call('pet', 'menu', below(e.currentTarget)) }, h('canvas')), ib('notebook-pen', 'Заметки', () => openPanel('notes', true), { id: 'nt' }), ib('download', 'Загрузки (Ctrl+J)', () => openPanel('downloads', true), { id: 'dl' }),
     ib('panel-right', 'Показать или спрятать панель (Ctrl+B)', () => togglePanel(), { id: 'pt' }), ib('ellipsis-vertical', 'Меню', (e) => api.call('menu', 'main', below(e.currentTarget)), { id: 'mm' }));
   $('#newtab').append(ic('plus')); $('#newtab').onclick = () => api.call('tab', 'new');
   $('#site').onclick = (e) => api.call('menu', 'site', below(e.currentTarget));
@@ -196,7 +197,7 @@ addEventListener('DOMContentLoaded', async () => {
   api.on('find', openFind); api.on('page-focus', () => { if (document.activeElement === $('#url')) $('#url').blur(); });
   api.on('suggest-picked', () => { editing = false; items = []; $('#url').blur(); draw(); });
   api.on('panel-toggle', togglePanel); api.on('panel-open', (k) => openPanel(k));
-  api.on('changed', (n) => listChanged(n)); api.on('update', (u) => { upd = u; drawUpdate(); });
+  api.on('changed', (n) => listChanged(n)); api.on('cloud', (c) => { if (c) { cloudState = c; if (c.status === 'busy') accNote = ''; drawAccount(); } }); api.on('update', (u) => { upd = u; drawUpdate(); });
   api.on('downloading', (s) => { let i = $('#dl i'); if (s.n && !i) $('#dl').append((i = h('i'))); if (!s.n) i?.remove(); else i.style.setProperty('--part', Math.round(s.part * 100) + '%'); buttons(); });
   api.on('fullscreen', (f) => { document.body.classList.toggle('fs', f); reportSlot(); });
 });

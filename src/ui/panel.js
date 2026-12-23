@@ -1,12 +1,12 @@
 /* Правая панель: дизайн, выделение, общие, приватность, закладки, история, загрузки, заметки. */
-const SECTIONS = { tools: ['tools', 'Инструменты'], design: ['palette', 'Дизайн'], pet: ['cat', 'Кот'], select: ['text-select', 'Выделенный текст'], general: ['settings-2', 'Общие'], privacy: ['shield-check', 'Приватность'], bookmarks: ['bookmark', 'Закладки'], history: ['history', 'История'], downloads: ['download', 'Загрузки'], notes: ['notebook-pen', 'Заметки'], passwords: ['key', 'Пароли'], import: ['import', 'Перенос'] };
+const SECTIONS = { tools: ['tools', 'Инструменты'], design: ['palette', 'Дизайн'], pet: ['cat', 'Питомец'], select: ['text-select', 'Выделенный текст'], general: ['settings-2', 'Общие'], account: ['user', 'Аккаунт'], privacy: ['shield-check', 'Приватность'], bookmarks: ['bookmark', 'Закладки'], history: ['history', 'История'], downloads: ['download', 'Загрузки'], notes: ['notebook-pen', 'Заметки'], passwords: ['key', 'Пароли'], import: ['import', 'Перенос'] };
 let petTimer, syncs = [], drawn = null, query = '';
 const get = (p) => p.split('.').reduce((o, k) => o[k], S);
 const syncPanel = () => syncs.forEach((f) => f());
 const bind = (f) => { syncs.push(f); f(); };
 
 function initPanel() {
-  Object.entries(SECTIONS).forEach(([k, [i, name]], n) => { if (n === 1 || n === 6) $('#rail').append(h('hr')); $('#rail').append(ib(i, name, () => (S.panel.open && S.panel.section === k ? togglePanel(false) : openPanel(k)), { id: 'r-' + k, role: 'tab' })); });
+  Object.entries(SECTIONS).forEach(([k, [i, name]], n) => { if (n === 1 || n === 7) $('#rail').append(h('hr')); $('#rail').append(ib(i, name, () => (S.panel.open && S.panel.section === k ? togglePanel(false) : openPanel(k)), { id: 'r-' + k, role: 'tab' })); });
 }
 function togglePanel(v = !S.panel.open) { set('panel.open', v); showPanel(); }
 function openPanel(k, toggle) { if (toggle && S.panel.open && S.panel.section === k) return togglePanel(false); set('panel.section', k); set('panel.open', true); showPanel(); }
@@ -15,7 +15,7 @@ function showPanel() {
   el.classList.toggle('open', p.open); el.classList.toggle('rail', S.design.rail); $('#pt').classList.toggle('on', p.open); $('#pt').setAttribute('aria-expanded', p.open);
   for (const x in SECTIONS) { const b = $('#r-' + x); b.classList.toggle('cur', p.open && x === k); b.setAttribute('aria-selected', p.open && x === k); }
   if (!p.open) { if (drawn) { drawn = null; syncs = []; $('#pbody').replaceChildren(); } }
-  else if (drawn !== k) { drawn = k; syncs = []; query = ''; const list = k in LISTS; const sc = h('div', { className: 'sc' }); $('#pbody').replaceChildren(h('div', { className: 'ph', style: 'background-image:var(--thumb)' }, h('span', { className: 'bdg' }, ic(SECTIONS[k][0])), h('h2', {}, SECTIONS[k][1]), (k === 'design' || k === 'pet') && S.design.cat && h('img', { className: 'kot', src: '../assets/art/cat.webp', alt: '' }), ib('x', 'Спрятать панель (Ctrl+B)', () => togglePanel(false))), ...((list && k !== 'notes') || k === 'passwords' ? [h('div', { className: 'srch' }, h('input', { className: 'f', placeholder: 'Найти', ariaLabel: 'Найти: ' + SECTIONS[k][1], oninput: (e) => { query = e.target.value; k === 'passwords' ? fillPass() : fill(); } }))] : []), sc); if (list) { if (k === 'notes') noteEditor(sc); sc.append(h('div', { id: 'list' })); fill(); } else sc.append(...PAGES[k]()); }
+  else if (drawn !== k) { drawn = k; syncs = []; query = ''; const list = k in LISTS; const sc = h('div', { className: 'sc' }); $('#pbody').replaceChildren(h('div', { className: 'ph', style: 'background-image:var(--thumb)' }, h('span', { className: 'bdg' }, ic(SECTIONS[k][0])), h('h2', {}, SECTIONS[k][1]), (k === 'design' || k === 'pet') && k === 'design' && S.design.cat && h('img', { className: 'kot', src: '../assets/art/cat.webp', alt: '' }), ib('x', 'Спрятать панель (Ctrl+B)', () => togglePanel(false))), ...((list && k !== 'notes') || k === 'passwords' ? [h('div', { className: 'srch' }, h('input', { className: 'f', placeholder: 'Найти', ariaLabel: 'Найти: ' + SECTIONS[k][1], oninput: (e) => { query = e.target.value; k === 'passwords' ? fillPass() : fill(); } }))] : []), sc); if (list) { if (k === 'notes') noteEditor(sc); sc.append(h('div', { id: 'list' })); fill(); } else sc.append(...PAGES[k]()); }
   reportSlot();
 }
 
@@ -73,7 +73,7 @@ const PAGES = {
     h('div', { className: 'themes' }, Object.entries(InteriaTheme.presets).map(([k, p]) => { const t = InteriaTheme.build(p); const b = h('button', { type: 'button', className: 'th', onclick: () => { const { name, ...v } = p; set('design', { ...S.design, ...v, preset: k }); syncPanel(); } }, h('i', { style: `--a:${t.frame};--b:${t.frame};--c:${t.accent};background-image:url(../assets/thumbs/${p.wallpaper}.jpg)` }), p.name); bind(() => b.classList.toggle('cur', S.design.preset === k)); return b; })),
     H('Фон новой вкладки', 'image'),
     h('div', { className: 'walls' }, [...Object.entries(InteriaTheme.walls).map(([k, w]) => [k, w.name]), ['daily', 'Каждый день новый', 'sun'], ['custom', 'Свой фон…', 'upload'], ['none', 'Без фона', 'moon']].map(([k, t, i]) => { const b = h('button', { type: 'button', ariaLabel: 'Фон: ' + t, className: i ? 'plain' : '', style: i ? '' : `background-image:url(../assets/thumbs/${k}.jpg)`, onclick: () => (k === 'custom' ? api.call('wallpaper') : (set('design.wallpaper', k), syncPanel())) }, i && ic(i), h('span', {}, t)); bind(() => { const c = S.design.wallpaper.split(':')[0] === k; b.classList.toggle('cur', c); b.setAttribute('aria-pressed', c); }); return b; })),
-    sw('Лепестки, снег и огоньки на фоне', 'design.fx'), sw('Рисунок за вкладками и в этой панели', 'design.art'), sw('Рисунки кота', 'design.cat'), sw('Часы', 'design.clock'),
+    sw('Лепестки, снег и огоньки на фоне', 'design.fx'), sw('Рисунок за вкладками и в этой панели', 'design.art'), sw('Рисунки кота в оформлении', 'design.cat'), sw('Часы', 'design.clock'),
     H('Цвет', 'brush'),
     seg('Яркость фона', 'design.mode', { dark: 'Тёмная', light: 'Светлая' }),
     rng('Оттенок', 'design.hue', 0, 360, '°', () => ramp((x) => InteriaTheme.hex(0.66, 0.15, x * 360))),
@@ -92,12 +92,23 @@ const PAGES = {
   ],
   pet: () => {
     const bars = h('div', { className: 'mood' }), draw = (s) => { if (!bars.isConnected) return clearInterval(petTimer); bars.replaceChildren(...[['food', 'cookie', 'Сытость'], ['fun', 'sparkles', 'Веселье'], ['energy', 'moon', 'Бодрость']].flatMap(([k, i, t]) => [ic(i), h('span', {}, t), h('div', { className: 'pb', role: 'meter', ariaLabel: t, ariaValueNow: s[k], style: `--part:${s[k]}%` })]), ic('heart'), h('span', {}, 'Дружба'), h('b', {}, String(s.love))); };
-    const ask = (w) => api.call('pet', w).then(draw); clearInterval(petTimer); setTimeout(ask); petTimer = setInterval(ask, 3000);
+    let canMove = true; const ask = (w) => api.call('pet', w).then((s) => { draw(s); if (canMove !== s.cheekyOK) { canMove = s.cheekyOK; syncPanel(); } }); clearInterval(petTimer); setTimeout(ask); petTimer = setInterval(ask, 3000);
     const treat = (t, k) => h('button', { type: 'button', className: 'btn', onclick: () => ask(k) }, h('img', { src: `../assets/art/pet/${k}.webp`, alt: '', style: 'width:20px;height:20px;object-fit:contain' }), t), go = h('span'); bind(() => (go.textContent = S.pet.out ? 'Отправить в домик' : 'Выпустить погулять'));
-    return [sw('Кот живёт в браузере', 'pet.on'), field('Имя', 'pet.name', 'Без имени'), bars,
+    const P = InteriaPets, kind = () => P.kindOf(S.pet), tint = () => S.pet.tints[kind()], paint = (v) => { set('pet.tints.' + kind(), v); syncPanel(); };
+    const cards = h('div', { className: 'pets', role: 'group', ariaLabel: 'Кто живёт в браузере' }, Object.entries(P.KINDS).map(([k, v]) => {
+      const c = h('canvas'), b = h('button', { type: 'button', onclick: () => { set('pet.kind', k); syncPanel(); } }, c, v.title); let was;
+      bind(() => { b.classList.toggle('cur', kind() === k); b.setAttribute('aria-pressed', kind() === k); const t = S.pet.tints[k]; if (was !== t) { was = t; P.draw(petArt, c, P.file(k, 'sit'), k, t, 210).then((f) => was === t && f(), () => {}); } }); return b;
+    }));
+    const dots = h('div', { className: 'tints', role: 'group', ariaLabel: 'Цвет питомца' }, Object.entries(P.TINTS).map(([t, name]) => { const b = h('button', { type: 'button', title: name, ariaLabel: name, onclick: () => paint(t) }); bind(() => { b.style.setProperty('--c', { white: '#f7f3f8', gray: '#a9a5ad', black: '#3c3841' }[t] || `oklch(.74 .14 ${t ? t.slice(1) : P.KINDS[kind()].hue})`); b.classList.toggle('cur', tint() === t); b.setAttribute('aria-pressed', tint() === t); }); return b; }));
+    let later; const hue = h('input', { type: 'range', min: 0, max: 359, ariaLabel: 'Свой оттенок', oninput: () => { clearTimeout(later); later = setTimeout(() => paint('h' + hue.value), 140); } }); hue.style.setProperty('--track', `linear-gradient(90deg in oklch longer hue,oklch(.74 .14 0),oklch(.74 .14 359))`); bind(() => { if (document.activeElement !== hue) hue.value = /^h/.test(tint()) ? tint().slice(1) : P.KINDS[kind()].hue; });
+    const nm = h('input', { className: 'f', onchange: () => set('pet.names.' + kind(), nm.value.trim()) }); bind(() => { if (document.activeElement !== nm) nm.value = S.pet.names[kind()]; nm.placeholder = P.KINDS[kind()].title; });
+    const cheekNote = hint(''); const cheek = seg('Режим наглости', 'pet.cheeky', { off: 'Выключен', soft: 'Игриво', bold: 'Нагло' });
+    bind(() => { cheekNote.textContent = !canMove ? 'Здесь система не даёт двигать курсор, поэтому режим не сработает.' : { off: 'Питомец не трогает курсор.', soft: 'Иногда крадётся к курсору и утаскивает его на пару секунд. Дёрните мышь, и он отпустит.', bold: 'Нападает часто, держит крепко. Дёргайте мышь изо всех сил или нажмите Escape, и он сразу отпустит.' }[S.pet.cheeky] + (S.pet.cheeky !== 'off' ? ' Пока вы печатаете, листаете или смотрите видео, он не мешает.' : ''); });
+    return [sw('Питомец живёт в браузере', 'pet.on'), cards, h('div', { className: 'stack' }, h('label', {}, 'Цвет'), dots, h('div', { className: 'rng' }, h('span', {}, 'Свой оттенок'), h('output'), hue)), h('label', { className: 'stack' }, 'Имя', nm), bars,
       h('div', { className: 'two' }, treat('Печенье', 'cookie'), treat('Клубок', 'ball')), h('div', { className: 'two' }, h('button', { type: 'button', className: 'btn', onclick: () => ask('toggle') }, ic('house'), go)),
-      H('Поведение', 'settings-2'), sw('Гуляет сам', 'pet.roam'), sw('Говорит', 'pet.talk'), seg('Рост', 'pet.size', { s: 'Маленький', m: 'Средний', l: 'Большой' }), hint('Когда на странице играет звук, кот ложится и не отвлекает. Ночью спит. Во время видео на весь экран прячется.'),
-      H('Как с ним играть', 'hand'), h('div', { className: 'howto' }, [['Щелчок или движения мышью туда-сюда', 'погладить'], ['Потянуть', 'взять на руки; над домиком отпустить — уйдёт спать'], ['Правая кнопка', 'печенье, клубок, домик'], ['Потянуть клубок', 'подразнить и бросить']].map(([a, b]) => h('p', {}, h('b', {}, a), b)))];
+      H('Режим наглости', 'hand'), cheek, cheekNote,
+      H('Поведение', 'settings-2'), sw('Гуляет сам', 'pet.roam'), sw('Говорит', 'pet.talk'), seg('Рост', 'pet.size', { s: 'Маленький', m: 'Средний', l: 'Большой' }), hint('Когда на странице играет звук, питомец ложится и не отвлекает. Ночью спит. Во время видео на весь экран прячется.'),
+      H('Как с ним играть', 'heart'), h('div', { className: 'howto' }, [['Щелчок или движения мышью туда-сюда', 'погладить'], ['Потянуть', 'взять на руки; над домиком отпустить — уйдёт спать'], ['Правая кнопка', 'печенье, клубок, домик'], ['Потянуть клубок', 'подразнить и бросить']].map(([a, b]) => h('p', {}, h('b', {}, a), b)))];
   },
   select: () => [
     sw('Показывать панель над выделенным текстом', 'sel.enabled'), sw('Сразу переводить чужой язык', 'sel.auto'), hint('Язык определяется на компьютере. Если текст уже на вашем языке, он никуда не отправляется. В приватных вкладках перевод только по кнопке.'),
@@ -112,6 +123,7 @@ const PAGES = {
     H('Обновления', 'update'), sw('Скачивать новые версии самому', 'general.update'), h('div', { id: 'upd' }),
     H('Клавиши', 'keyboard'), h('div', {}, [['Ctrl+B', 'спрятать или показать панель'], ['Ctrl+T', 'новая вкладка'], ['Ctrl+Shift+N', 'приватная вкладка'], ['Ctrl+Shift+T', 'вернуть закрытую'], ['Ctrl+Shift+E', 'перевести страницу'], ['F9', 'режим чтения'], ['Ctrl+Shift+D', 'две страницы рядом'], ['Ctrl+Shift+K', 'тёмный вид сайта'], ['Ctrl+Shift+S', 'снимок страницы'], ['Ctrl+F', 'найти на странице'], ['Ctrl+L', 'адресная строка']].map(([k, t]) => h('div', { className: 'opt' }, h('span', {}, t), h('span', { style: 'color:var(--muted);white-space:nowrap' }, k)))),
   ]; },
+  account: () => { const box = h('div', { id: 'acc' }); setTimeout(async () => { cloudState = (await api.call('cloud', 'state')).state; accNote = ''; drawAccount(true); }); return [box]; },
   passwords: () => { setTimeout(fillPass); return [h('div', { id: 'pwtop' }), h('div', { id: 'pwlist' }),
     H('Настройки', 'settings-2'), sw('Предлагать сохранить пароль после входа', 'passwords.ask'), sw('Подсказывать сохранённые логины в полях входа', 'passwords.fill'), h('div', { className: 'two' }, btn('Перенести из браузера', () => openPanel('import'), 'import')), h('div', { className: 'two' }, sure('Сохранить все в файл CSV', () => api.call('pw-export'), 'Файл не зашифрован. Сохранить?')),
     H('Не предлагать на сайтах', 'eye-slash'), siteList('passwords.never', 'Сюда попадут сайты, для которых вы нажали «Никогда».')]; },
@@ -165,6 +177,38 @@ function listChanged(n) { if (n === 'passwords' && drawn === n && !$('#pwform'))
 
 /* Обновления */
 let upd = { on: false };
+/* ---------- Аккаунт ---------- */
+let cloudState = {}, accNote = '', accBad = false, accView = '';
+async function cloudAct(b, what, ...a) {
+  if (b) b.disabled = true; const r = await api.call('cloud', what, ...a).catch(() => ({ error: 'Не получилось' })); if (b) b.disabled = false;
+  if (r.state) cloudState = r.state; accNote = r.error || r.note || ''; accBad = !!r.error; drawAccount(!r.error && !r.note); return r;
+}
+function drawAccount(force) {
+  const box = $('#acc'), c = cloudState; if (!box) return; const view = !c.ready ? 'setup' : c.email ? 'in' : 'out';
+  // Форму с введённым текстом не перерисовываем из-за фоновых событий, меняем только строку сообщения.
+  const line = () => { const n = $('#accnote'); if (n) { n.textContent = accNote || (view === 'in' ? c.status === 'busy' ? 'Обмениваюсь с облаком…' : c.error || (c.at ? 'Последний обмен: ' + new Date(c.at).toLocaleString('ru', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : 'Обмена ещё не было') : c.error || ''); n.classList.toggle('bad', !!(accNote ? accBad : c.error)); n.hidden = !n.textContent; } };
+  if (!force && accView === view && box.childElementCount) return line(); accView = view;
+  const inp = (o) => h('input', { className: 'f', ...o }), note = h('p', { className: 'hint', id: 'accnote', role: 'status' }), form = (f, ...k) => h('form', { className: 'accform', noValidate: true, onsubmit: (e) => { e.preventDefault(); f(e.submitter); } }, k);
+  const pri = (t, i) => h('button', { type: 'submit', className: 'btn pri' }, i && ic(i), t);
+  if (view === 'setup') {
+    const u = inp({ placeholder: 'https://….supabase.co', ariaLabel: 'Адрес проекта', spellcheck: false }), k = inp({ placeholder: 'sb_publishable_…', ariaLabel: 'Ключ publishable', spellcheck: false });
+    box.replaceChildren(h('p', {}, 'С аккаунтом закладки, оформление, питомец и остальные настройки одинаковы на всех ваших компьютерах. Без него браузер работает так же.'), H('Подключить облако', 'cloud'), hint('Нужен бесплатный проект Supabase, один на всех. Как его создать, написано в README, раздел «Аккаунт и облако».'),
+      form((b) => cloudAct(b, 'connect', u.value, k.value), h('label', { className: 'stack' }, 'Адрес проекта', u), h('label', { className: 'stack' }, 'Ключ publishable', k), h('div', { className: 'two' }, pri('Подключить')), note));
+  } else if (view === 'out') {
+    const e = inp({ type: 'email', autocomplete: 'username', ariaLabel: 'Почта', placeholder: 'name@example.com' }), p = inp({ type: 'password', autocomplete: 'current-password', ariaLabel: 'Пароль', placeholder: 'Не меньше 8 знаков' });
+    box.replaceChildren(h('p', {}, 'Войдите, и закладки с настройками станут одинаковыми на всех ваших компьютерах. Это необязательно: браузер работает и без аккаунта.'),
+      form((b) => cloudAct(b, 'in', e.value, p.value), h('label', { className: 'stack' }, 'Почта', e), h('label', { className: 'stack' }, 'Пароль', p), h('div', { className: 'two' }, pri('Войти', 'user'), h('button', { type: 'button', className: 'btn', onclick: (x) => cloudAct(x.currentTarget, 'up', e.value, p.value) }, 'Создать аккаунт')), note),
+      hint('Если в облаке уже есть ваши настройки, они заменят настройки этого компьютера. Закладки сложатся вместе. Пароли сайтов, история и куки в облако не попадают.'),
+      ...(c.builtin ? [] : [H('Облако', 'cloud'), hint(c.url), h('div', { className: 'two' }, btn('Отключить облако', () => cloudAct(null, 'disconnect')))]));
+  } else {
+    const p = inp({ type: 'password', autocomplete: 'new-password', ariaLabel: 'Новый пароль', placeholder: 'Не меньше 8 знаков' });
+    box.replaceChildren(h('div', { className: 'who' }, h('span', { className: 'bdg' }, ic('user')), h('div', {}, h('b', {}, c.email), note)), h('div', { className: 'two' }, h('button', { type: 'button', className: 'btn pri', onclick: (x) => cloudAct(x.currentTarget, 'sync') }, ic('rotate-cw'), 'Обменяться сейчас')),
+      H('Что держать одинаковым', 'browsers'), sw('Закладки', 'account.bookmarks'), sw('Настройки, оформление и питомца', 'account.settings'), hint('Пароли сайтов, история и куки остаются только на этом компьютере. Своя картинка на фоне тоже.'),
+      H('Новый пароль', 'key'), form((b) => cloudAct(b, 'pass', p.value).then((r) => { if (!r.error) p.value = ''; }), p, h('div', { className: 'two' }, h('button', { type: 'submit', className: 'btn' }, 'Сменить'))),
+      H('Выход', 'user'), h('div', { className: 'two' }, btn('Выйти', () => cloudAct(null, 'out')), sure('Удалить аккаунт', () => cloudAct(null, 'forget'), 'Удалить навсегда?')), hint('После выхода закладки и настройки останутся на этом компьютере.'));
+  }
+  line();
+}
 function drawUpdate() {
   const box = $('#upd'); if (!box) return; const u = upd, ver = `Interia ${info.version}, Chromium ${info.chrome}`;
   if (u.store) return box.replaceChildren(hint(ver), hint('Эту копию обновляет Microsoft Store.'));

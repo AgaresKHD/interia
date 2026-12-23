@@ -10,7 +10,7 @@ function draw(d) {
   const raw = d.private ? 'none' : d.design.wallpaper, custom = raw.startsWith('custom:'), w = InteriaTheme.wall(raw), meta = InteriaTheme.walls[w];
   $('#wall').style.backgroundImage = custom ? `linear-gradient(rgb(20 8 34/.4),rgb(20 8 34/.4)),url(/wallpaper?v=${raw.slice(7)})` : w ? `linear-gradient(90deg,rgb(${meta.tone === 'light' ? '255 250 255/.42' : meta.green ? '3 18 12/.5' : '18 6 32/.5'}),transparent 62%),url(/assets/walls/${w}.jpg)` : '';
   document.body.className = ['ready', custom ? 'wdark' : w ? 'w' + meta.tone + (meta.green ? ' green' : '') : 'none', !d.design.cat && 'nocat', d.pet?.on && 'pet'].filter(Boolean).join(' ');
-  if (d.pet?.on) { const src = `/assets/art/pet/${d.pet.out ? 'house' : 'house-in'}.webp`, n = d.pet.name || 'Кот'; if ($('#hut').getAttribute('src') !== src) $('#hut').src = src; $('#cat').title = d.pet.out ? `${n} гуляет. Позвать домой` : `${n} спит. Выпустить погулять`; }
+  if (d.pet?.on) { const n = InteriaPets.nameOf(d.pet); InteriaPets.drawHouse(async (f) => (await fetch(`/assets/art/pet/${f}.webp`)).blob(), $('#hut'), d.pet).catch(() => {}); $('#cat').title = d.pet.out ? `${n} гуляет. Позвать домой` : `${n} спит. Выпустить погулять`; }
   Fx.set(d.design.fx && !d.private && !custom && meta ? meta.fx : null);
   $('#clock').hidden = !d.design.clock; $('#q').placeholder = `Искать в ${d.engine} или ввести адрес`; $('#priv').hidden = !d.private; document.title = d.private ? 'Приватная вкладка' : 'Новая вкладка'; ic('search', $('#sic'));
   $('#links').replaceChildren(...d.shortcuts.map((x, i) => {
