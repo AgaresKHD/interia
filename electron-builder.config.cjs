@@ -1,10 +1,13 @@
 // Установщик для Windows с обновлениями. На GitHub адрес репозитория подставляется сам.
+// Если заданы STORE_*, собирается пакет для Microsoft Store: подпись и обновления тогда берёт на себя магазин.
 const [owner, repo] = (process.env.GITHUB_REPOSITORY || '').split('/');
+const { STORE_IDENTITY, STORE_PUBLISHER, STORE_PUBLISHER_NAME, STORE_APP_NAME } = process.env;
 module.exports = {
   appId: 'app.interia.browser', productName: 'Interia', asar: true, npmRebuild: false,
   directories: { output: 'release', buildResources: 'src/assets' },
-  files: ['src/**/*', 'licenses/**/*', 'package.json'],
+  files: ['src/**/*', '!src/assets/appx', 'licenses/**/*', 'package.json'],
   win: { target: [{ target: 'nsis', arch: ['x64'] }], icon: 'src/assets/icon.ico' },
   nsis: { oneClick: true, perMachine: false, deleteAppDataOnUninstall: false, artifactName: 'Interia-Setup-${version}.${ext}', shortcutName: 'Interia' },
-  publish: owner && repo ? { provider: 'github', owner, repo, releaseType: 'release' } : null,
+  ...(STORE_IDENTITY ? { appx: { identityName: STORE_IDENTITY, publisher: STORE_PUBLISHER, publisherDisplayName: STORE_PUBLISHER_NAME, displayName: STORE_APP_NAME || 'Interia', applicationId: 'Interia', backgroundColor: '#231534', languages: ['ru-RU'], artifactName: 'Interia-Store-${version}.${ext}' } } : {}),
+  publish: owner && repo && !STORE_IDENTITY ? { provider: 'github', owner, repo, releaseType: 'release' } : null,
 };

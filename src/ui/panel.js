@@ -1,12 +1,12 @@
 /* Правая панель: дизайн, выделение, общие, приватность, закладки, история, загрузки, заметки. */
-const SECTIONS = { tools: ['tools', 'Инструменты'], design: ['palette', 'Дизайн'], select: ['text-select', 'Выделенный текст'], general: ['settings-2', 'Общие'], privacy: ['shield-check', 'Приватность'], bookmarks: ['bookmark', 'Закладки'], history: ['history', 'История'], downloads: ['download', 'Загрузки'], notes: ['notebook-pen', 'Заметки'], passwords: ['key', 'Пароли'], import: ['import', 'Перенос'] };
-let syncs = [], drawn = null, query = '';
+const SECTIONS = { tools: ['tools', 'Инструменты'], design: ['palette', 'Дизайн'], pet: ['cat', 'Кот'], select: ['text-select', 'Выделенный текст'], general: ['settings-2', 'Общие'], privacy: ['shield-check', 'Приватность'], bookmarks: ['bookmark', 'Закладки'], history: ['history', 'История'], downloads: ['download', 'Загрузки'], notes: ['notebook-pen', 'Заметки'], passwords: ['key', 'Пароли'], import: ['import', 'Перенос'] };
+let petTimer, syncs = [], drawn = null, query = '';
 const get = (p) => p.split('.').reduce((o, k) => o[k], S);
 const syncPanel = () => syncs.forEach((f) => f());
 const bind = (f) => { syncs.push(f); f(); };
 
 function initPanel() {
-  Object.entries(SECTIONS).forEach(([k, [i, name]], n) => { if (n === 1 || n === 5) $('#rail').append(h('hr')); $('#rail').append(ib(i, name, () => (S.panel.open && S.panel.section === k ? togglePanel(false) : openPanel(k)), { id: 'r-' + k, role: 'tab' })); });
+  Object.entries(SECTIONS).forEach(([k, [i, name]], n) => { if (n === 1 || n === 6) $('#rail').append(h('hr')); $('#rail').append(ib(i, name, () => (S.panel.open && S.panel.section === k ? togglePanel(false) : openPanel(k)), { id: 'r-' + k, role: 'tab' })); });
 }
 function togglePanel(v = !S.panel.open) { set('panel.open', v); showPanel(); }
 function openPanel(k, toggle) { if (toggle && S.panel.open && S.panel.section === k) return togglePanel(false); set('panel.section', k); set('panel.open', true); showPanel(); }
@@ -15,7 +15,7 @@ function showPanel() {
   el.classList.toggle('open', p.open); el.classList.toggle('rail', S.design.rail); $('#pt').classList.toggle('on', p.open); $('#pt').setAttribute('aria-expanded', p.open);
   for (const x in SECTIONS) { const b = $('#r-' + x); b.classList.toggle('cur', p.open && x === k); b.setAttribute('aria-selected', p.open && x === k); }
   if (!p.open) { if (drawn) { drawn = null; syncs = []; $('#pbody').replaceChildren(); } }
-  else if (drawn !== k) { drawn = k; syncs = []; query = ''; const list = k in LISTS; const sc = h('div', { className: 'sc' }); $('#pbody').replaceChildren(h('div', { className: 'ph', style: 'background-image:var(--thumb)' }, h('span', { className: 'bdg' }, ic(SECTIONS[k][0])), h('h2', {}, SECTIONS[k][1]), k === 'design' && S.design.cat && h('img', { className: 'kot', src: '../assets/art/cat.webp', alt: '' }), ib('x', 'Спрятать панель (Ctrl+B)', () => togglePanel(false))), ...((list && k !== 'notes') || k === 'passwords' ? [h('div', { className: 'srch' }, h('input', { className: 'f', placeholder: 'Найти', ariaLabel: 'Найти: ' + SECTIONS[k][1], oninput: (e) => { query = e.target.value; k === 'passwords' ? fillPass() : fill(); } }))] : []), sc); if (list) { if (k === 'notes') noteEditor(sc); sc.append(h('div', { id: 'list' })); fill(); } else sc.append(...PAGES[k]()); }
+  else if (drawn !== k) { drawn = k; syncs = []; query = ''; const list = k in LISTS; const sc = h('div', { className: 'sc' }); $('#pbody').replaceChildren(h('div', { className: 'ph', style: 'background-image:var(--thumb)' }, h('span', { className: 'bdg' }, ic(SECTIONS[k][0])), h('h2', {}, SECTIONS[k][1]), (k === 'design' || k === 'pet') && S.design.cat && h('img', { className: 'kot', src: '../assets/art/cat.webp', alt: '' }), ib('x', 'Спрятать панель (Ctrl+B)', () => togglePanel(false))), ...((list && k !== 'notes') || k === 'passwords' ? [h('div', { className: 'srch' }, h('input', { className: 'f', placeholder: 'Найти', ariaLabel: 'Найти: ' + SECTIONS[k][1], oninput: (e) => { query = e.target.value; k === 'passwords' ? fillPass() : fill(); } }))] : []), sc); if (list) { if (k === 'notes') noteEditor(sc); sc.append(h('div', { id: 'list' })); fill(); } else sc.append(...PAGES[k]()); }
   reportSlot();
 }
 
@@ -73,7 +73,7 @@ const PAGES = {
     h('div', { className: 'themes' }, Object.entries(InteriaTheme.presets).map(([k, p]) => { const t = InteriaTheme.build(p); const b = h('button', { type: 'button', className: 'th', onclick: () => { const { name, ...v } = p; set('design', { ...S.design, ...v, preset: k }); syncPanel(); } }, h('i', { style: `--a:${t.frame};--b:${t.frame};--c:${t.accent};background-image:url(../assets/thumbs/${p.wallpaper}.jpg)` }), p.name); bind(() => b.classList.toggle('cur', S.design.preset === k)); return b; })),
     H('Фон новой вкладки', 'image'),
     h('div', { className: 'walls' }, [...Object.entries(InteriaTheme.walls).map(([k, w]) => [k, w.name]), ['daily', 'Каждый день новый', 'sun'], ['custom', 'Свой фон…', 'upload'], ['none', 'Без фона', 'moon']].map(([k, t, i]) => { const b = h('button', { type: 'button', ariaLabel: 'Фон: ' + t, className: i ? 'plain' : '', style: i ? '' : `background-image:url(../assets/thumbs/${k}.jpg)`, onclick: () => (k === 'custom' ? api.call('wallpaper') : (set('design.wallpaper', k), syncPanel())) }, i && ic(i), h('span', {}, t)); bind(() => { const c = S.design.wallpaper.split(':')[0] === k; b.classList.toggle('cur', c); b.setAttribute('aria-pressed', c); }); return b; })),
-    sw('Лепестки, снег и огоньки на фоне', 'design.fx'), sw('Рисунок за вкладками и в этой панели', 'design.art'), sw('Кот', 'design.cat'), sw('Часы', 'design.clock'),
+    sw('Лепестки, снег и огоньки на фоне', 'design.fx'), sw('Рисунок за вкладками и в этой панели', 'design.art'), sw('Рисунки кота', 'design.cat'), sw('Часы', 'design.clock'),
     H('Цвет', 'brush'),
     seg('Яркость фона', 'design.mode', { dark: 'Тёмная', light: 'Светлая' }),
     rng('Оттенок', 'design.hue', 0, 360, '°', () => ramp((x) => InteriaTheme.hex(0.66, 0.15, x * 360))),
@@ -85,11 +85,20 @@ const PAGES = {
     seg('Плотность', 'design.density', { cozy: 'Свободно', compact: 'Компактно' }),
     rng('Рамка вокруг страницы', 'design.frame', 0, 24, ' px'), rng('Скругление', 'design.radius', 0, 28, ' px'), rng('Ширина этой панели', 'design.panelWidth', 300, 480, ' px'),
     sw('Оставлять полоску значков, когда панель спрятана', 'design.rail'),
-    H('Кнопки', 'buttons'), sw('Домой', 'design.buttons.home'), sw('Режим чтения', 'design.buttons.reader'), sw('Перевод страницы', 'design.buttons.translate'), sw('Закладка', 'design.buttons.star'), sw('Счётчик блокировок', 'design.buttons.shield'), sw('Загрузки', 'design.buttons.downloads'), sw('Заметки', 'design.buttons.notes'),
+    H('Кнопки', 'buttons'), sw('Домой', 'design.buttons.home'), sw('Режим чтения', 'design.buttons.reader'), sw('Перевод страницы', 'design.buttons.translate'), sw('Закладка', 'design.buttons.star'), sw('Счётчик блокировок', 'design.buttons.shield'), sw('Загрузки', 'design.buttons.downloads'), sw('Заметки', 'design.buttons.notes'), sw('Домик кота', 'design.buttons.pet'),
     H('Текст интерфейса', 'font'), seg('Шрифт', 'design.font', { onest: 'Onest', unbounded: 'Unbounded', system: 'Системный' }),
     H('Свой CSS', 'code'), (() => { let t; const a = h('textarea', { className: 'code', spellcheck: false, ariaLabel: 'Свой CSS', placeholder: '#address { border-radius: 4px }', oninput: () => { clearTimeout(t); t = setTimeout(() => set('design.css', a.value), 300); } }); bind(() => { if (document.activeElement !== a) a.value = S.design.css; }); return a; })(), hint('Меняет оформление самого браузера, сайты не затрагивает. Если что-то сломалось, выберите в меню браузера «Сбросить дизайн».'),
     H('Сохранить тему', 'save'), h('div', { className: 'two' }, btn('В файл', () => api.call('theme-export')), btn('Из файла', () => api.call('theme-import'))), h('div', { className: 'two' }, btn('Сбросить дизайн', () => api.call('design-reset'), 'rotate-ccw')),
   ],
+  pet: () => {
+    const bars = h('div', { className: 'mood' }), draw = (s) => { if (!bars.isConnected) return clearInterval(petTimer); bars.replaceChildren(...[['food', 'cookie', 'Сытость'], ['fun', 'sparkles', 'Веселье'], ['energy', 'moon', 'Бодрость']].flatMap(([k, i, t]) => [ic(i), h('span', {}, t), h('div', { className: 'pb', role: 'meter', ariaLabel: t, ariaValueNow: s[k], style: `--part:${s[k]}%` })]), ic('heart'), h('span', {}, 'Дружба'), h('b', {}, String(s.love))); };
+    const ask = (w) => api.call('pet', w).then(draw); clearInterval(petTimer); setTimeout(ask); petTimer = setInterval(ask, 3000);
+    const treat = (t, k) => h('button', { type: 'button', className: 'btn', onclick: () => ask(k) }, h('img', { src: `../assets/art/pet/${k}.webp`, alt: '', style: 'width:20px;height:20px;object-fit:contain' }), t), go = h('span'); bind(() => (go.textContent = S.pet.out ? 'Отправить в домик' : 'Выпустить погулять'));
+    return [sw('Кот живёт в браузере', 'pet.on'), field('Имя', 'pet.name', 'Без имени'), bars,
+      h('div', { className: 'two' }, treat('Печенье', 'cookie'), treat('Клубок', 'ball')), h('div', { className: 'two' }, h('button', { type: 'button', className: 'btn', onclick: () => ask('toggle') }, ic('house'), go)),
+      H('Поведение', 'settings-2'), sw('Гуляет сам', 'pet.roam'), sw('Говорит', 'pet.talk'), seg('Рост', 'pet.size', { s: 'Маленький', m: 'Средний', l: 'Большой' }), hint('Когда на странице играет звук, кот ложится и не отвлекает. Ночью спит. Во время видео на весь экран прячется.'),
+      H('Как с ним играть', 'hand'), h('div', { className: 'howto' }, [['Щелчок или движения мышью туда-сюда', 'погладить'], ['Потянуть', 'взять на руки; над домиком отпустить — уйдёт спать'], ['Правая кнопка', 'печенье, клубок, домик'], ['Потянуть клубок', 'подразнить и бросить']].map(([a, b]) => h('p', {}, h('b', {}, a), b)))];
+  },
   select: () => [
     sw('Показывать панель над выделенным текстом', 'sel.enabled'), sw('Сразу переводить чужой язык', 'sel.auto'), hint('Язык определяется на компьютере. Если текст уже на вашем языке, он никуда не отправляется. В приватных вкладках перевод только по кнопке.'),
     H('Перевод', 'languages'), sel('Переводить на', 'sel.target', { ru: 'Русский', en: 'Английский', pl: 'Польский', uk: 'Украинский', be: 'Белорусский', de: 'Немецкий', fr: 'Французский', es: 'Испанский', it: 'Итальянский', cs: 'Чешский', tr: 'Турецкий', kk: 'Казахский', 'zh-CN': 'Китайский' }), sel('Переводчик', 'sel.provider', { auto: 'Кто ответит', google: 'Google', yandex: 'Яндекс', mymemory: 'MyMemory' }), hint('Если переводчик молчит, через пару секунд подключается следующий.'), checker(),
@@ -158,6 +167,7 @@ function listChanged(n) { if (n === 'passwords' && drawn === n && !$('#pwform'))
 let upd = { on: false };
 function drawUpdate() {
   const box = $('#upd'); if (!box) return; const u = upd, ver = `Interia ${info.version}, Chromium ${info.chrome}`;
+  if (u.store) return box.replaceChildren(hint(ver), hint('Эту копию обновляет Microsoft Store.'));
   if (!u.on) return box.replaceChildren(hint(ver), hint('Эта копия не обновляется сама: она распакована из архива. Обновления работают в копии, поставленной установщиком. Как его получить, написано в файле README в архиве с исходниками.'));
   const t = { checking: 'Проверяю…', fresh: 'У вас последняя версия.', found: `Вышла версия ${u.version}.`, loading: `Скачиваю ${u.version}: ${u.part}%`, ready: `Версия ${u.version} скачана и установится, когда вы закроете браузер.`, error: u.error }[u.phase] || '';
   box.replaceChildren(hint(ver), h('p', { className: 'hint', role: 'status' }, t), u.phase === 'loading' && h('div', { className: 'pb', style: `--part:${u.part}%` }) || '', h('div', { className: 'two' }, u.phase === 'ready' ? btn('Перезапустить и обновить', () => api.call('update', 'install'), 'update', 'pri') : u.phase === 'found' ? btn('Скачать', () => api.call('update', 'load'), 'download', 'pri') : btn('Проверить сейчас', () => api.call('update', 'check'), 'rotate-cw')));

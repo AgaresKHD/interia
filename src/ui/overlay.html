@@ -10,6 +10,11 @@ body{font:14px/1.4 var(--font,Onest);color:var(--text);user-select:none;-webkit-
 .i b{font-weight:500;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}.i span{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;flex:1 1 0;min-width:0}.i.on span{color:inherit;opacity:.85}
 svg{width:18px;height:18px;fill:currentColor;flex:none}svg [opacity]{fill:var(--accent);opacity:.45}.on svg [opacity]{fill:currentColor}
 [hidden]{display:none!important}
+#pet{position:absolute;inset:0;overflow:hidden}#say{position:absolute;bottom:12px;left:var(--at);translate:-50% 0;max-width:252px;padding:6px 13px 7px;border-radius:16px;background:var(--surface);color:var(--text);border:1.5px solid var(--accent);font-weight:500;text-align:center;line-height:1.3;width:max-content;animation:pop .22s cubic-bezier(.3,1.5,.5,1)}
+#say::after{content:"";position:absolute;left:calc(50% - 6px);bottom:-7px;width:11px;height:11px;background:inherit;border:solid var(--accent);border-width:0 1.5px 1.5px 0;rotate:45deg}
+#pet svg{position:absolute;bottom:0;left:var(--at);width:22px;height:22px;fill:#ff7fa9;animation:up 1.5s ease-out both}#pet svg [opacity]{fill:#ff7fa9;opacity:.75}
+@keyframes pop{from{transform:scale(.6);opacity:0}}@keyframes up{0%{transform:translate(calc(var(--dx) - 50%),0) scale(.4);opacity:0}25%{opacity:1}100%{transform:translate(calc(var(--dx)*1.7 - 50%),-58px) scale(1.05);opacity:0}}
+@media(prefers-reduced-motion:reduce){#say{animation:none}#pet svg{animation-duration:3s}}
 #toast{display:flex;align-items:center;gap:10px;margin:4px auto 0;width:fit-content;max-width:calc(100% - 24px);background:var(--accent);color:var(--onAccent);font-weight:600;padding:6px 18px 6px 8px;border-radius:22px;box-shadow:0 6px 14px -4px rgb(12 4 24/.5)}
 #toast img{width:46px;height:33px;flex:none}#toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-</style></head><body><div id="list" hidden></div><div id="toast" role="status" hidden><img src="../assets/art/cat.webp" alt=""><span></span></div><script src="overlay.js"></script></body></html>
+</style></head><body><div id="list" hidden></div><div id="pet" hidden></div><div id="toast" role="status" hidden><img src="../assets/art/cat.webp" alt=""><span></span></div><script src="overlay.js"></script></body></html>

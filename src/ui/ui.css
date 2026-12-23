@@ -169,3 +169,6 @@ textarea{height:96px;padding:9px 11px;resize:vertical;line-height:1.45}textarea.
 .bar.ask>svg{width:20px;height:20px;color:var(--accent);flex:none}
 .fs #strip,.fs #toolbar,.fs #bars{display:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.spin{animation-duration:2s}}
+#pb img{width:26px;height:auto;display:block;pointer-events:none}.compact #pb img{width:23px}
+.mood{display:grid;grid-template-columns:20px auto 1fr;gap:9px 10px;align-items:center;margin:12px 0 4px;padding:13px 14px;border-radius:14px;background:var(--raise)}.mood svg{width:20px;height:20px;color:var(--accent)}.mood .pb{height:7px;border-radius:4px;margin:0;background:linear-gradient(90deg,var(--accent) var(--part),var(--line) var(--part))}.mood b{font-weight:650}
+.howto p{margin:0 0 9px;color:var(--muted)}.howto b{display:block;color:var(--text);font-weight:500}

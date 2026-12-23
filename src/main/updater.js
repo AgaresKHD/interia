@@ -4,10 +4,10 @@ const fs = require('fs');
 const path = require('path');
 
 module.exports = function makeUpdater({ settings, changed, toast, updater }) {
-  const st = { on: false, phase: '', version: '', part: 0, error: '', time: 0 };
+  const st = { on: false, store: !!process.windowsStore, phase: '', version: '', part: 0, error: '', time: 0 };
   const go = (x) => { Object.assign(st, x); changed(); };
   let up = updater || null;
-  if (!up && app.isPackaged && process.platform === 'win32' && fs.existsSync(path.join(process.resourcesPath, 'app-update.yml'))) try { up = require('electron-updater').autoUpdater; } catch (e) { console.error('Обновления недоступны:', e.message); }
+  if (!up && app.isPackaged && !process.windowsStore && process.platform === 'win32' && fs.existsSync(path.join(process.resourcesPath, 'app-update.yml'))) try { up = require('electron-updater').autoUpdater; } catch (e) { console.error('Обновления недоступны:', e.message); }
   if (up) {
     app.setAppUserModelId('app.interia.browser'); // как у ярлыка установщика, иначе Windows не покажет уведомления
     st.on = true; up.autoDownload = false; up.autoInstallOnAppQuit = true; up.logger = null;

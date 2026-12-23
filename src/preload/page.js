@@ -4,9 +4,19 @@ const call = (ch, ...a) => ipcRenderer.invoke('page:' + ch, ...a);
 if (location.protocol === 'interia:') {
   const own = (ch, ...a) => ipcRenderer.invoke('own:' + ch, ...a);
   contextBridge.exposeInMainWorld('interiaPage', {
-    data: () => own('data'), go: (q) => own('go', q), shortcuts: (l) => own('shortcuts', l), tasks: (l) => own('tasks', l), timer: (w) => own('timer', w), weather: () => own('weather'), city: (n) => own('city', n), reader: () => own('reader'), readerSet: (k, v) => own('reader-set', k, v), readerClose: () => own('reader-close'), retry: (h) => own('retry', h), back: () => own('back'),
+    data: () => own('data'), go: (q) => own('go', q), shortcuts: (l) => own('shortcuts', l), tasks: (l) => own('tasks', l), timer: (w) => own('timer', w), pet: () => own('pet'), weather: () => own('weather'), city: (n) => own('city', n), reader: () => own('reader'), readerSet: (k, v) => own('reader-set', k, v), readerClose: () => own('reader-close'), retry: (h) => own('retry', h), back: () => own('back'),
     onData: (f) => { ipcRenderer.on('newtab:data', (_e, d) => f(d)); },
   });
+}
+
+/* ---------- Кот не должен закрывать поле, в котором печатают ---------- */
+if (window.top === window) {
+  let el = null, last = '';
+  const typing = (e) => e && (e.isContentEditable || e.localName === 'textarea' || (e.localName === 'input' && !/^(checkbox|radio|button|submit|range|color|file|image|reset|hidden)$/.test(e.type)));
+  const tell = () => { let r = null; if (el?.isConnected) { const b = el.getBoundingClientRect(); if (b.width && b.bottom > innerHeight - 260) r = { l: b.left, t: b.top, r: b.right, b: b.bottom }; } const k = JSON.stringify(r && Object.values(r).map(Math.round)); if (k !== last) { last = k; ipcRenderer.invoke('page:field', r).catch(() => {}); } };
+  addEventListener('focusin', (e) => { const t = e.composedPath()[0]; el = typing(t) ? t.closest?.('[contenteditable]') || t : null; tell(); }, true);
+  addEventListener('focusout', () => { el = null; setTimeout(tell, 120); }, true);
+  addEventListener('input', () => el && tell(), true); addEventListener('resize', () => el && tell()); addEventListener('scroll', () => el && requestAnimationFrame(tell), true);
 }
 
 const READER = location.protocol === 'interia:' && location.host === 'reader';

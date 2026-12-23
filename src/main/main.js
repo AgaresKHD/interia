@@ -19,6 +19,7 @@ const makeMenus = require('./menus');
 const imp = require('./import');
 const pw = require('./passwords');
 const makeUpdater = require('./updater');
+const makePet = require('./pet');
 
 const ROOT = path.join(__dirname, '..');
 app.setName('Interia');
@@ -27,7 +28,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'interia', privileges: { standar
 // Сайты видят обычный Chromium, без лишних подписей.
 app.userAgentFallback = app.userAgentFallback.replace(/\s(Electron|interia)\/\S+/gi, '').replace(/Chrome\/(\d+)[\d.]+/, 'Chrome/$1.0.0.0');
 
-let win, overlay, tabs, menus, updater, quitting = false;
+let win, overlay, tabs, menus, updater, pet, quitting = false;
 const S = () => store.getSettings();
 const tokens = () => Theme.build(S().design);
 const icons = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/icons.json'), 'utf8'));
@@ -262,7 +263,12 @@ function showOverlay(mode, rect, data) {
   overlay.setBounds(rect); overlay.setVisible(true); raiseOverlay();
 }
 function hideOverlay(mode) { if (!mode || overlayMode === mode) { overlayMode = null; overlay?.setVisible(false); } }
-function raiseOverlay() { if (overlay) win.contentView.addChildView(overlay); }
+function raiseOverlay() { pet?.raise(); if (overlay) win.contentView.addChildView(overlay); }
+// Облачко кота и сердечки. Подсказки и сообщения важнее, их кот не перебивает.
+const bubble = {
+  show(rect, data) { if (overlayMode && overlayMode !== 'pet') return false; showOverlay('pet', rect, data); return true; },
+  move(rect) { if (overlayMode === 'pet') overlay.setBounds(rect); }, hide() { hideOverlay('pet'); },
+};
 function toast(text) {
   if (!win || overlayMode === 'suggest') return;
   const s = tabs.slot, w = Math.min(540, s.width - 24); if (w < 100) return;
@@ -352,12 +358,13 @@ function applySettings(p = '') {
     win.setBackgroundColor(tokens().frame);
     pushNewtabs();
   }
-  if (/^(shortcuts|general|widgets|weather|timer|reader)/.test(p)) pushNewtabs();
+  if (/^(shortcuts|general|widgets|weather|timer|reader|pet)/.test(p)) pushNewtabs();
+  if (p.startsWith('pet')) pet?.apply();
   toUI('settings', s); tabs.changed();
 }
 // Значок сайта ищется по адресу, от точного поддомена к общему: mail.google.com раньше google.com.
 function brandOf(url) { let h = ''; try { h = new URL(url).hostname; } catch {} for (; h.includes('.'); h = h.slice(h.indexOf('.') + 1)) if (brands.hosts[h]) return brands.icons[brands.hosts[h]]; return null; }
-const newtabData = (tab) => ({ tokens: tokens(), design: S().design, shortcuts: S().shortcuts.map((x) => ({ ...x, brand: brandOf(x.url) })), engine: ENGINES[S().general.engine].name, private: !!tab?.private, icons, widgets: S().widgets, city: S().weather.name, tasks: store.read('tasks', []), timer: timer.state(), reader: S().reader });
+const newtabData = (tab) => ({ tokens: tokens(), design: S().design, shortcuts: S().shortcuts.map((x) => ({ ...x, brand: brandOf(x.url) })), engine: ENGINES[S().general.engine].name, private: !!tab?.private, icons, widgets: S().widgets, city: S().weather.name, tasks: store.read('tasks', []), timer: timer.state(), reader: S().reader, pet: { on: S().pet.on, out: S().pet.out, name: S().pet.name } });
 function pushNewtabs() { for (const t of tabs.list) if (t.view && t.view.webContents.getURL().startsWith('interia:')) { t.view.setBackgroundColor(tokens().frame); send(t.view.webContents, 'newtab:data', newtabData(t)); } }
 
 /* ---------- Подсказки в адресной строке ---------- */
@@ -398,7 +405,8 @@ function registerUI() {
   onUI('update', (what) => { if (!updater) return { on: false }; if (['check', 'load', 'install'].includes(what)) updater[what](); return updater.state(); });
   onUI('init', () => ({ settings: S(), icons, state: tabs.state(), platform: process.platform, engines: Object.fromEntries(Object.entries(ENGINES).map(([k, v]) => [k, v.name])), version: app.getVersion(), chrome: process.versions.chrome }));
   onUI('set', (p, v) => set(p, v));
-  onUI('slot', (r) => { const n = (x) => Math.max(0, Math.round(+x || 0)); tabs.slot = { x: n(r.x), y: n(r.y), width: n(r.width), height: n(r.height), radius: n(r.radius) }; tabs.layout(); });
+  onUI('slot', (r) => { const n = (x) => Math.max(0, Math.round(+x || 0)); tabs.slot = { x: n(r.x), y: n(r.y), width: n(r.width), height: n(r.height), radius: n(r.radius) }; tabs.layout(); pet?.wake(); });
+  onUI('pet', (what, x) => ({ toggle: () => pet.toggle(), cookie: () => pet.give('cookie'), ball: () => pet.give('ball'), menu: () => pet.menu(at(x)) }[what]?.(), pet.state()));
   onUI('titlebar', (o) => { if (process.platform !== 'darwin') try { win.setTitleBarOverlay({ color: o.color, symbolColor: o.symbolColor, height: Math.round(o.height) }); } catch {} });
   onUI('go', (q) => tabs.go(q));
   onUI('open', (url, o = {}) => (asURL(url) ? tabs.create(url, { active: !o.background }) && undefined : undefined));
@@ -481,6 +489,7 @@ function registerPages() {
   onPage('pw-get', async (_t, id, ...a) => { const e = (await pw.find(from(a))).find((x) => x.id === id); if (!e) return null; pw.used(e); return { user: e.user, pass: e.pass }; });
   onPage('pw-new', () => pw.invent());
   onPage('pw-user', (t, user, ...a) => { if (!t.private) t.login = { user: str(user, 300), origin: from(a) }; });
+  onPage('field', (t, r) => pet?.field(t, r && typeof r === 'object' ? r : null));
   onPage('pw-seen', (t, user, pass, ...a) => { offerPassword(t, from(a), str(user, 300), str(pass, 1000)).catch(() => {}); });
   onPage('layout', (_t, text) => swapLayout(str(text, 20000)));
   onPage('dark', (t, on) => { t.dark = !!on; tabs.changed(); });
@@ -509,6 +518,7 @@ function registerPages() {
   own('weather', async () => { const w = S().weather; if (!w.name) return null; try { return await meteo.weather(w); } catch { return { error: true }; } });
   own('city', async (_t, name) => { try { const c = await meteo.findCity(str(name, 80)); if (c) set('weather', c); return c ? {} : { error: 'Такой город не нашёлся' }; } catch { return { error: 'Сервис погоды не ответил' }; } });
   own('tasks', (_t, l) => { if (!Array.isArray(l)) return; const v = l.slice(0, 50).map((x) => ({ text: str(x.text, 200), done: !!x.done })).filter((x) => x.text); store.read('tasks', []).splice(0, Infinity, ...v); store.save('tasks'); pushNewtabs(); });
+  own('pet', () => pet.toggle());
   own('timer', (_t, what) => (what === 'reset' ? timer.reset() : timer.toggle()));
   own('go', (t, q) => tabs.go(q, t));
   own('shortcuts', (_t, l) => { if (Array.isArray(l)) set('shortcuts', l.slice(0, 24).map((x) => ({ title: str(x.title, 40), url: asURL(x.url) || '' })).filter((x) => x.url)); });
@@ -540,7 +550,7 @@ function createWindow() {
   menus.application(); registerUI(); registerPages();
 
   const saveBounds = () => { if (win.isFullScreen()) return; const m = win.isMaximized(); Object.assign(store.read('window', {}), m ? {} : win.getBounds(), { max: m }); store.save('window'); };
-  win.on('resize', () => { tabs.layout(); saveBounds(); }); win.on('move', saveBounds);
+  win.on('resize', () => { tabs.layout(); pet?.wake(); saveBounds(); }); win.on('move', saveBounds);
   win.on('enter-full-screen', () => toUI('fullscreen', true)); win.on('leave-full-screen', () => { toUI('fullscreen', false); tabs.fullscreen = null; tabs.layout(); });
   win.on('close', () => { if (!quitting) { quitting = true; Object.assign(store.read('session', {}), tabs.snapshot()); store.save('session'); store.flushAll(); } });
   win.on('closed', () => { for (const w of BrowserWindow.getAllWindows()) w.destroy(); app.quit(); });
@@ -584,7 +594,9 @@ else {
     store.read('downloads', []).forEach((d) => { if (d.state === 'progress' || d.state === 'paused') d.state = 'interrupted'; });
     setupSession(session.defaultSession); setupSession(session.fromPartition(PARTITION_PRIVATE));
     createWindow(); openStart();
+    pet = makePet({ win, tabs, settings: S, set, store, bubble, raise: raiseOverlay, popup: (l, p) => menus.popup(l, p), toUI });
+    win.once('show', () => pet.start());
     updater = makeUpdater({ settings: S, toast, changed: () => toUI('update', updater.state()) });
-    if (!app.isPackaged && process.env.INTERIA_TEST) require(process.env.INTERIA_TEST)({ win, overlay, tabs, set, store, act, prompts, notes, importFile, importUI, pw, updater, makeUpdater, toUI, toast, S });
+    if (!app.isPackaged && process.env.INTERIA_TEST) require(process.env.INTERIA_TEST)({ win, overlay, tabs, set, store, act, prompts, notes, importFile, importUI, pw, updater, makeUpdater, toUI, toast, S, pet });
   });
 }

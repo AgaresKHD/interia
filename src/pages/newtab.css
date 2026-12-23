@@ -22,6 +22,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #cat{position:absolute;right:26px;bottom:calc(100% - 15px);width:168px;height:119px;border:0;background:none;padding:0;transform-origin:50% 100%}
 #cat img{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 5px 6px rgb(12 4 24/.35))}#cat.z #awake,#cat:not(.z) #sleep{opacity:0}
 .nocat #cat{display:none}
+#hut{display:none}.pet #cat{width:176px;height:auto;aspect-ratio:440/402;bottom:calc(100% - 3px);animation:none}.pet #cat #hut{display:block}.pet #cat #awake,.pet #cat #sleep{display:none}
 #priv{max-width:52ch;color:var(--dim)}
 #links{display:flex;flex-wrap:wrap;gap:16px 12px}
 .l{width:76px;text-align:center;position:relative;font-size:13px;color:var(--ink);text-decoration:none;background:none;border:0;padding:0;font-family:inherit;display:block;text-shadow:var(--shade)}
@@ -52,7 +53,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .rb{width:36px;height:36px;border-radius:50%;border:0;display:grid;place-items:center;background:var(--glow);color:#1d0c30}.wlight .rb{color:#fff}.rb.s{background:none;color:var(--ink);border:1.5px solid var(--edge)}.rb svg{width:17px;height:17px}.rb svg [opacity]{fill:currentColor}.rb:hover{filter:brightness(1.1)}
 .bt{display:flex;gap:6px}
 @media(max-width:700px){#cards .card{flex-basis:210px}}
-@media(max-height:690px){main{gap:18px;padding-block:18px}#clock time{font-size:52px}#cat{width:140px;height:99px}}
+@media(max-width:700px){.pet #cat{width:128px;right:14px}}
+@media(max-height:690px){main{gap:18px;padding-block:18px}#clock time{font-size:52px}#cat{width:140px;height:99px}.pet #cat{width:128px}}
 @media(max-height:610px){#cards{display:none}}
 @media(max-height:430px){#clock,#cat{display:none}}
 @media(prefers-reduced-motion:no-preference){#cat{animation:br 4.2s ease-in-out infinite}#cat.hop{animation:hop .5s cubic-bezier(.3,.7,.3,1)}@keyframes br{50%{transform:scaleY(1.022)}}@keyframes hop{35%{transform:translateY(-15px) scaleY(1.05)}75%{transform:scaleY(.95)}}}

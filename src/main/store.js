@@ -8,7 +8,7 @@ const DEFAULTS = {
     preset: 'amethyst', mode: 'dark', hue: 305, vivid: 70, depth: 55,
     tabs: 'top', tabShape: 'arch', density: 'cozy', frame: 8, radius: 12, font: 'onest',
     panelWidth: 340, rail: false,
-    buttons: { home: false, reader: true, translate: true, star: true, shield: true, downloads: true, notes: false },
+    buttons: { home: false, reader: true, translate: true, star: true, shield: true, downloads: true, notes: false, pet: true },
     wallpaper: 'sakura', clock: true, fx: true, art: true, cat: true, css: '',
   },
   sel: {
@@ -22,6 +22,7 @@ const DEFAULTS = {
   dark: { sites: [] },
   reader: { size: 19, serif: true },
   widgets: { weather: true, tasks: true, timer: true },
+  pet: { on: true, out: true, roam: true, talk: true, size: 'm', name: 'Ирис' },
   weather: { name: '', lat: 0, lon: 0 },
   timer: { work: 25, rest: 5 },
   shortcuts: [
