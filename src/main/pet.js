@@ -8,9 +8,11 @@ const ROOT = path.join(__dirname, '..');
 
 module.exports = function makePet(ctx) {
   const P = () => ctx.settings().pet, store = ctx.store.read('pet', {});
-  let view, toy, timer, last = 0, sent = '', drag = null, going = false, bubble = 0;
+  let view, toy, timer, last = 0, sent = '', drag = null, going = false, bubble = 0, dead = false;
   const brain = new Brain({ stats: store, emit: heard });
-  const alive = (v) => v && !v.webContents.isDestroyed();
+  const alive = (v) => !!v?.webContents && !v.webContents.isDestroyed();
+  // Окно закрыто: дальше трогать его нельзя, даже если таймер или ответ страницы ещё в пути.
+  const gone = () => dead || !ctx.win || ctx.win.isDestroyed();
   const box = () => ctx.win.getContentBounds();
   const cursor = () => { const c = screen.getCursorScreenPoint(), b = box(); return { x: c.x - b.x, y: c.y - b.y }; };
 
@@ -22,7 +24,7 @@ module.exports = function makePet(ctx) {
     v.webContents.loadFile(path.join(ROOT, 'ui/pet.html'), { hash: kind }); return v;
   }
   function kill(v) { if (!v) return null; try { ctx.win.contentView.removeChildView(v); v.webContents.close(); } catch {} return null; }
-  function raise() { for (const v of [view, toy]) if (alive(v)) ctx.win.contentView.addChildView(v); }
+  function raise() { if (gone()) return; for (const v of [view, toy]) if (alive(v)) ctx.win.contentView.addChildView(v); }
 
   /* ---------- Что кот сообщает ---------- */
   function heard(kind, data) {
@@ -38,14 +40,14 @@ module.exports = function makePet(ctx) {
   function show(data, ms = 1700) { if (!visible() || !ctx.bubble.show(spot(), { ...data, at: brain.x - spot().x })) return; bubble = Date.now() + ms; }
 
   /* ---------- Ход времени ---------- */
-  function visible() { const w = ctx.win, s = ctx.tabs.slot; return !!w && P().on && P().out && !w.isMinimized() && w.isVisible() && !ctx.tabs.fullscreen && s.width > 160 && s.height > 180; }
+  function visible() { if (gone()) return false; const w = ctx.win, s = ctx.tabs.slot; return P().on && P().out && !w.isMinimized() && w.isVisible() && !ctx.tabs.fullscreen && s.width > 160 && s.height > 180; }
   function env() {
     const h = new Date().getHours(); let still = false; try { still = require('electron').systemPreferences.getAnimationSettings().prefersReducedMotion; } catch {}
     return { night: h >= 23 || h < 7, quiet: ctx.tabs.shown().some((t) => t.audible && !t.muted), roam: P().roam, still };
   }
   let mood = {}, moodAt = 0, ledgeTab = null;
   function tick() {
-    clearTimeout(timer); if (!view || !alive(view)) return;
+    clearTimeout(timer); if (gone() || !alive(view)) return;
     const now = performance.now(), on = visible();
     if (!on) { view.setVisible(false); toy?.setVisible(false); ctx.bubble.hide(); last = now; timer = setTimeout(tick, 400); return; }
     const s = ctx.tabs.slot; brain.area = { l: s.x, r: s.x + s.width, floor: s.y + s.height }; brain.size = SIZES[P().size] || SIZES.m;
@@ -67,8 +69,8 @@ module.exports = function makePet(ctx) {
     if (m !== sent) { sent = m; view.webContents.send('pet', st); } view.setVisible(true);
     const i = brain.item; if (i && alive(toy)) { toy.setBounds({ x: Math.round(i.x - ITEM / 2), y: Math.round(i.y - ITEM + 4), width: ITEM, height: ITEM }); toy.webContents.send('toy', { kind: i.kind, ang: Math.round(i.ang) }); toy.setVisible(true); }
   }
-  function item() { if (!brain.item) { if (drag?.toy) drag = null; const t = toy; toy = null; if (t) setImmediate(() => kill(t)); } else if (!toy) { toy = make('toy'); raise(); ctx.raise(); } wake(); }
-  const wake = () => { clearTimeout(timer); timer = setTimeout(tick, 0); };
+  function item() { if (gone()) return; if (!brain.item) { if (drag?.toy) drag = null; const t = toy; toy = null; if (t) setImmediate(() => kill(t)); } else if (!toy) { toy = make('toy'); raise(); ctx.raise(); } wake(); }
+  const wake = () => { clearTimeout(timer); if (!gone()) timer = setTimeout(tick, 0); };
 
   /* ---------- Перетаскивание ---------- */
   // Позиция берётся у системы: окошко движется вместе с котом, и его собственные координаты мыши дрожали бы.
@@ -78,7 +80,7 @@ module.exports = function makePet(ctx) {
     if (drag.toy) { const i = brain.item; if (i) { i.x = x; i.y = Math.min(brain.area.floor, y + ITEM / 2 - 4); i.vx = i.vy = 0; } } else brain.carry(x, Math.min(brain.area.floor + 20, y + brain.size.h * 0.72));
   }
   function speed() { const a = drag.p[0], z = drag.p.at(-1), d = (z.n - a.n) / 1000; return d > 0.01 ? [(z.x - a.x) / d, (z.y - a.y) / d] : [0, 0]; }
-  function release() { if (!drag) return; const d = drag, [vx, vy] = speed(); drag = null; if (d.toy) { const i = brain.item; if (i) Object.assign(i, { held: false, vx: Math.max(-1100, Math.min(1100, vx)), vy: Math.max(-1100, Math.min(900, vy)) }); } else brain.drop(vx, vy); wake(); setTimeout(() => ctx.tabs.focus(), 0); }
+  function release() { if (!drag) return; const d = drag, [vx, vy] = speed(); drag = null; if (d.toy) { const i = brain.item; if (i) Object.assign(i, { held: false, vx: Math.max(-1100, Math.min(1100, vx)), vy: Math.max(-1100, Math.min(900, vy)) }); } else brain.drop(vx, vy); wake(); setTimeout(() => { if (!gone()) ctx.tabs.focus(); }, 0); }
   async function findHouse() { const r = await ctx.win.webContents.executeJavaScript(`(()=>{const e=document.querySelector('#pb'),r=e&&e.getBoundingClientRect();return r&&r.width?{x:r.x+r.width/2,y:r.bottom}:null})()`).catch(() => null); brain.house = r; }
 
   const hands = {
@@ -91,14 +93,16 @@ module.exports = function makePet(ctx) {
 
   /* ---------- Команды ---------- */
   async function toggle(to = !P().out) {
+    if (gone()) return;
     if (!P().on) { to = true; ctx.set('pet.on', true); if (P().out) return enter(); }
-    if (going) return; await findHouse();
+    if (going) return; await findHouse(); if (gone()) return;
     if (!to) { if (!P().out) return; if (!visible()) return ctx.set('pet.out', false); going = true; setTimeout(() => (going = false), 9000); brain.goHome(); wake(); return; }
     if (P().out) return; ctx.set('pet.out', true); enter();
   }
   function enter() { brain.ledge = null; const s = ctx.tabs.slot; brain.area = { l: s.x, r: s.x + s.width, floor: s.y + s.height }; brain.size = SIZES[P().size] || SIZES.m; brain.env = env(); brain.comeOut(); last = performance.now(); wake(); }
-  async function give(kind) { ctx.bubble.hide(); if (!P().on) ctx.set('pet.on', true); if (brain.item) { brain.item = null; item(); } if (!P().out) { await toggle(true); setTimeout(() => brain.give(kind), 1100); } else brain.give(kind); wake(); }
+  async function give(kind) { if (gone()) return; ctx.bubble.hide(); if (!P().on) ctx.set('pet.on', true); if (brain.item) { brain.item = null; item(); } if (!P().out) { await toggle(true); setTimeout(() => { if (!gone()) brain.give(kind); }, 1100); } else brain.give(kind); wake(); }
   function menu(at) {
+    if (gone()) return;
     const p = P(), n = p.name || 'Кот', out = p.out;
     ctx.popup([
       { label: out ? `${n} ${brain.mood()}` : `${n} дома`, enabled: false }, { type: 'separator' },
@@ -112,16 +116,19 @@ module.exports = function makePet(ctx) {
   }
   // Настройки изменились: завести кота или убрать его окошки, чтобы они не занимали память.
   function apply() {
+    if (gone()) return;
     const need = P().on && P().out;
     if (need && !view) { view = make('cat'); raise(); ctx.raise(); last = performance.now(); if (!going) wake(); }
     if (!need && view) { clearTimeout(timer); view = kill(view); toy = kill(toy); brain.item = null; drag = null; place.key = sent = ''; going = false; ctx.bubble.hide(); ctx.store.save('pet'); }
   }
-  async function start() { apply(); if (view) { brain.scale = 0.01; await new Promise((r) => setTimeout(r, 1200)); await findHouse(); enter(); } }
+  async function start() { apply(); if (view) { brain.scale = 0.01; await new Promise((r) => setTimeout(r, 1200)); await findHouse(); if (!gone() && view) enter(); } }
   function field(tab, r) {
+    if (gone()) return;
     if (!view || !r || !ctx.tabs.shown().includes(tab)) { if (brain.ledge) { brain.ledge = null; wake(); } return; }
     ledgeTab = tab; const v = tab.view.getBounds(), z = tab.view.webContents.getZoomFactor(), n = (x) => (Number.isFinite(+x) ? +x * z : 0);
     brain.setLedge({ l: v.x + n(r.l), r: v.x + n(r.r), y: v.y + n(r.t), b: v.y + n(r.b) }); wake();
   }
   app.on('before-quit', () => ctx.store.save('pet'));
-  return { apply, start, raise, toggle, give, menu, field, wake: () => view && wake(), brain, views: () => ({ view, toy }), state: () => ({ food: Math.round(brain.stats.food), fun: Math.round(brain.stats.fun), energy: Math.round(brain.stats.energy), love: brain.stats.love, mood: P().out ? brain.mood() : 'дома' }) };
+  function stop() { dead = true; clearTimeout(timer); drag = null; ctx.store.save('pet'); }
+  return { stop, apply, start, raise, toggle, give, menu, field, wake: () => view && wake(), brain, views: () => ({ view, toy }), state: () => ({ food: Math.round(brain.stats.food), fun: Math.round(brain.stats.fun), energy: Math.round(brain.stats.energy), love: brain.stats.love, mood: P().out ? brain.mood() : 'дома' }) };
 };

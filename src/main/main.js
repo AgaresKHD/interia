@@ -258,19 +258,21 @@ async function importFile(what, file) {
 
 /* ---------- Слой поверх страниц: подсказки и сообщения ---------- */
 let overlayMode = null, toastTimer;
+const closed = () => !win || win.isDestroyed() || !overlay?.webContents || overlay.webContents.isDestroyed();
 function showOverlay(mode, rect, data) {
+  if (closed()) return;
   overlayMode = mode; send(overlay.webContents, 'overlay', mode, data, tokens(), S().design);
   overlay.setBounds(rect); overlay.setVisible(true); raiseOverlay();
 }
-function hideOverlay(mode) { if (!mode || overlayMode === mode) { overlayMode = null; overlay?.setVisible(false); } }
-function raiseOverlay() { pet?.raise(); if (overlay) win.contentView.addChildView(overlay); }
+function hideOverlay(mode) { if (!mode || overlayMode === mode) { overlayMode = null; if (!closed()) overlay.setVisible(false); } }
+function raiseOverlay() { pet?.raise(); if (!closed()) win.contentView.addChildView(overlay); }
 // Облачко кота и сердечки. Подсказки и сообщения важнее, их кот не перебивает.
 const bubble = {
   show(rect, data) { if (overlayMode && overlayMode !== 'pet') return false; showOverlay('pet', rect, data); return true; },
-  move(rect) { if (overlayMode === 'pet') overlay.setBounds(rect); }, hide() { hideOverlay('pet'); },
+  move(rect) { if (overlayMode === 'pet' && !closed()) overlay.setBounds(rect); }, hide() { hideOverlay('pet'); },
 };
 function toast(text) {
-  if (!win || overlayMode === 'suggest') return;
+  if (closed() || overlayMode === 'suggest') return;
   const s = tabs.slot, w = Math.min(540, s.width - 24); if (w < 100) return;
   showOverlay('toast', { x: Math.round(s.x + (s.width - w) / 2), y: s.y + s.height - 72, width: w, height: 60 }, text);
   clearTimeout(toastTimer); toastTimer = setTimeout(() => hideOverlay('toast'), 3200);
@@ -352,6 +354,7 @@ const timer = makeTimer({
 });
 function set(p, v) { const dark = S().dark.sites; if (store.setSetting(p, v)) { applySettings(p); if (p.startsWith('dark')) applyDark(dark); } }
 function applySettings(p = '') {
+  if (closed()) return;
   const s = S();
   if (!p || p.startsWith('design')) {
     nativeTheme.themeSource = s.design.mode;
@@ -365,7 +368,7 @@ function applySettings(p = '') {
 // Значок сайта ищется по адресу, от точного поддомена к общему: mail.google.com раньше google.com.
 function brandOf(url) { let h = ''; try { h = new URL(url).hostname; } catch {} for (; h.includes('.'); h = h.slice(h.indexOf('.') + 1)) if (brands.hosts[h]) return brands.icons[brands.hosts[h]]; return null; }
 const newtabData = (tab) => ({ tokens: tokens(), design: S().design, shortcuts: S().shortcuts.map((x) => ({ ...x, brand: brandOf(x.url) })), engine: ENGINES[S().general.engine].name, private: !!tab?.private, icons, widgets: S().widgets, city: S().weather.name, tasks: store.read('tasks', []), timer: timer.state(), reader: S().reader, pet: { on: S().pet.on, out: S().pet.out, name: S().pet.name } });
-function pushNewtabs() { for (const t of tabs.list) if (t.view && t.view.webContents.getURL().startsWith('interia:')) { t.view.setBackgroundColor(tokens().frame); send(t.view.webContents, 'newtab:data', newtabData(t)); } }
+function pushNewtabs() { if (closed()) return; for (const t of tabs.list) if (t.view && t.view.webContents.getURL().startsWith('interia:')) { t.view.setBackgroundColor(tokens().frame); send(t.view.webContents, 'newtab:data', newtabData(t)); } }
 
 /* ---------- Подсказки в адресной строке ---------- */
 let suggestSeq = 0;
@@ -553,7 +556,7 @@ function createWindow() {
   win.on('resize', () => { tabs.layout(); pet?.wake(); saveBounds(); }); win.on('move', saveBounds);
   win.on('enter-full-screen', () => toUI('fullscreen', true)); win.on('leave-full-screen', () => { toUI('fullscreen', false); tabs.fullscreen = null; tabs.layout(); });
   win.on('close', () => { if (!quitting) { quitting = true; Object.assign(store.read('session', {}), tabs.snapshot()); store.save('session'); store.flushAll(); } });
-  win.on('closed', () => { for (const w of BrowserWindow.getAllWindows()) w.destroy(); app.quit(); });
+  win.on('closed', () => { pet?.stop(); clearTimeout(toastTimer); for (const w of BrowserWindow.getAllWindows()) w.destroy(); app.quit(); });
   const reveal = () => { if (win && !win.isDestroyed() && !win.isVisible()) win.show(); }; onUI('ready', () => { reveal(); if (tabs.active?.url === HOME) act.focusAddress(); }); setTimeout(reveal, 4000);
   win.webContents.loadFile(path.join(ROOT, 'ui/index.html'));
   nativeTheme.themeSource = S().design.mode;
