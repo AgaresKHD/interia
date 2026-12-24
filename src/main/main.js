@@ -27,7 +27,7 @@ const ROOT = path.join(__dirname, '..');
 app.setName('Interia');
 if (process.env.INTERIA_DATA) app.setPath('userData', process.env.INTERIA_DATA);
 protocol.registerSchemesAsPrivileged([{ scheme: 'interia', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
-app.userAgentFallback = agent.setup(app.userAgentFallback);
+app.userAgentFallback = agent.setup(app.userAgentFallback, app.getVersion());
 
 let win, overlay, tabs, menus, updater, pet, cloud, quitting = false;
 const S = () => store.getSettings();
@@ -123,6 +123,7 @@ function setupSession(ses) {
     if (d.resourceType === 'mainFrame' && p.httpsOnly && d.url.startsWith('http:')) {
       const u = new URL(d.url); if (!isLocal(u.hostname) && !httpOK.has(u.hostname)) { u.protocol = 'https:'; return cb({ redirectURL: u.href }); }
     }
+    if (d.resourceType === 'mainFrame' && d.method === 'GET') { const to = agent.fullSignIn(d.url); if (to) return cb({ redirectURL: to }); }
     if (tab && p.block) {
       let h = ''; try { h = new URL(tab.pending || tab.url).hostname; } catch {}
       if (!p.allow.includes(h) && shouldBlock(d.url, d.resourceType, tab.pending || tab.url)) { tab.blocked++; tabs.changed(); return cb({ cancel: true }); }

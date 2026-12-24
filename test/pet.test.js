@@ -81,8 +81,16 @@ test('имя кота из прошлых версий не теряется', (
   const s = S.merge(S.DEFAULTS, S.upgrade({ ver: 2, design: {}, pet: { name: 'Мурзик', size: 'l' } })); assert.equal(s.pet.names.cat, 'Мурзик'); assert.equal(s.pet.names.dragon, 'Лун'); assert.equal(s.pet.size, 'l'); assert.equal(P.nameOf(s.pet), 'Мурзик'); assert.equal(s.pet.cheeky, 'off');
   assert.equal(P.nameOf({ ...s.pet, names: { ...s.pet.names, cat: ' ' } }), 'Кот');
 });
-test('Google на странице входа видит настоящее имя браузера, остальные обычное', () => {
-  const a = require('../src/main/agent'), real = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Interia/1.4.0 Chrome/156.0.8078.159 Electron/45.8.2 Safari/537.36', plain = a.setup(real);
+test('Google на странице входа видит имя Interia без слова Electron, остальные обычное', () => {
+  const a = require('../src/main/agent'), stock = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Interia/1.4.1 Chrome/156.0.8078.159 Electron/45.8.2 Safari/537.36', plain = a.setup(stock, '1.4.1');
   assert.equal(plain, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36');
-  assert.equal(a.agentFor('https://accounts.google.com/v3/signin'), real); for (const u of ['https://mail.google.com/', 'https://accounts.google.com.evil.ru/', 'about:blank', '']) assert.equal(a.agentFor(u), plain); assert.ok(a.ours(real) && a.ours(plain) && !a.ours('curl'));
+  assert.equal(a.agentFor('https://accounts.google.com/v3/signin'), plain + ' Interia/1.4.1');
+  for (const u of ['https://mail.google.com/', 'https://accounts.google.com.evil.ru/', 'about:blank', '']) assert.equal(a.agentFor(u), plain);
+  assert.ok(a.ours(stock) && a.ours(plain) && a.ours(plain + ' Interia/1.4.1') && !a.ours('curl'));
+});
+test('старый адрес упрощённого входа Google ведёт на обычный, но не по кругу', () => {
+  const { fullSignIn: f } = require('../src/main/agent'), old = 'https://accounts.google.com/v3/signin/rejected?rhlk=js&flowName=WebLiteSignIn&hl=ru&continue=https%3A%2F%2Fwww.youtube.com%2F';
+  for (const u of ['https://accounts.google.com/v3/signin/identifier?flowName=GlifWebSignIn', 'https://ya.ru/?flowName=WebLiteSignIn', 'https://accounts.google.com.evil.ru/?flowName=WebLiteSignIn', 'about:blank']) assert.equal(f(u, 0), '');
+  assert.equal(f(old, 0), 'https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fwww.youtube.com%2F&hl=ru');
+  assert.equal(f(old, 5000), ''); assert.notEqual(f(old, 70000), '');
 });
