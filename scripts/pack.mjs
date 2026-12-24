@@ -7,6 +7,7 @@ const res = await packager({
   dir: root, name: 'Interia', platform, arch, out: path.resolve(root, out), overwrite: true, asar: { unpack: '*.node' }, prune: true,
   icon: path.join(root, 'src/assets/icon'), appBundleId: 'app.interia.browser',
   ignore: [/^\/(cloud|test|scripts|release|screenshots)($|\/)/, /^\/(README|package-lock)/],
+  protocols: [{ name: 'Interia', schemes: ['http', 'https'] }],
   win32metadata: { ProductName: 'Interia', FileDescription: 'Interia' },
 });
 console.log('Готово:', res.join(', '));

@@ -177,3 +177,12 @@ textarea{height:96px;padding:9px 11px;resize:vertical;line-height:1.45}textarea.
 
 .accform{display:block}.accform>.f{margin-top:4px}.sc p.bad{color:#e8707f}
 .who{display:flex;gap:12px;align-items:center;padding:13px 14px;border-radius:14px;background:var(--raise);margin-top:10px}.who .bdg{width:38px;height:38px;border-radius:19px 19px 9px 9px;background:var(--accent);color:var(--onAccent);display:grid;place-items:center;flex:none}.who .bdg svg{width:21px;height:21px}.who .bdg svg [opacity]{fill:currentColor}.who div{min-width:0}.who b{display:block;overflow:hidden;text-overflow:ellipsis}.who p.hint{margin-top:2px}
+/* Профили */
+.ava{width:38px;height:38px;border-radius:19px 19px 10px 10px;overflow:hidden;flex:none;display:block;background:oklch(.8 .1 var(--hue))}.ava img{display:block;width:136%;margin:9% 0 0 -18%;max-width:none}
+.ava.big{width:52px;height:52px;border-radius:26px 26px 13px 13px}
+.faces{display:grid;grid-template-columns:repeat(5,minmax(0,52px));gap:6px}.faces button{border-radius:26px 26px 14px 14px;padding:3px}.faces .ava{width:100%;height:auto;aspect-ratio:1;border-radius:23px 23px 11px 11px;opacity:.72}.faces button:hover .ava,.faces .cur .ava{opacity:1}.faces .cur{box-shadow:0 0 0 2px var(--accent)}
+.dots{display:flex;gap:9px;padding:4px 3px}.dots button{width:22px;height:22px;border-radius:50%;background:oklch(.8 .1 var(--hue))}.dots .cur{outline:2px solid var(--accent);outline-offset:2px}
+#me .ava{width:26px;height:26px;border-radius:13px 13px 7px 7px}#me .ava+svg{display:none}
+.who .ava+div{flex:1}
+details.fold{margin-top:12px;border-top:1px solid var(--line);padding-top:6px}details.fold>summary{display:flex;align-items:center;gap:8px;min-height:40px;font-weight:600;cursor:pointer;list-style:none;border-radius:9px}details.fold>summary svg{color:var(--accent)}details.fold>summary::after{content:"";margin-left:auto;margin-right:6px;width:7px;height:7px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg)}details.fold[open]>summary::after{transform:rotate(225deg)}
+.others .it{margin:0;padding:6px 8px}.others .it .bd{font-size:14px}

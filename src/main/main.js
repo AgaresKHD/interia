@@ -22,14 +22,21 @@ const makeUpdater = require('./updater');
 const makePet = require('./pet');
 const agent = require('./agent');
 const makeCloud = require('./cloud');
+const makeProfiles = require('./profiles');
+const makeBrowser = require('./default-browser');
+const openGate = require('./gate');
 
 const ROOT = path.join(__dirname, '..');
 app.setName('Interia');
 if (process.env.INTERIA_DATA) app.setPath('userData', process.env.INTERIA_DATA);
+// Параметры после «--» пришли вместе со ссылкой из чужой программы, им не верим.
+const ARGS = process.argv.slice(1), OWN = ARGS.includes('--') ? ARGS.slice(0, ARGS.indexOf('--')) : ARGS;
+const profiles = makeProfiles(app.getPath('userData')), start = profiles.boot(OWN);
+fs.mkdirSync(start.dir, { recursive: true }); app.setPath('userData', start.dir); app.setPath('sessionData', start.dir);
 protocol.registerSchemesAsPrivileged([{ scheme: 'interia', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 app.userAgentFallback = agent.setup(app.userAgentFallback, app.getVersion());
 
-let win, overlay, tabs, menus, updater, pet, cloud, quitting = false;
+let win, overlay, tabs, menus, updater, pet, cloud, browser, gate, quitting = false;
 const S = () => store.getSettings();
 const tokens = () => Theme.build(S().design);
 const icons = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/icons.json'), 'utf8'));
@@ -410,6 +417,16 @@ function registerUI() {
   for (const [k, f] of Object.entries(importUI)) onUI('import-' + k, f);
   onUI('update', (what) => { if (!updater) return { on: false }; if (['check', 'load', 'install'].includes(what)) updater[what](); return updater.state(); });
   onUI('cloud', async (what, ...a) => { if (!cloud) return { state: {} }; const f = Object.hasOwn(CLOUD, what) && cloud[CLOUD[what]]; const r = f ? await f(...a) : {}; return { ...r, state: cloud.state() }; });
+  onUI('browser', (what) => browser[what === 'make' ? 'make' : 'state']());
+  onUI('profile', (what, ...a) => {
+    const me = profiles.state().id, DO = {
+      create: (o) => { const r = profiles.create(o); if (!r.error && r.id !== me) { profiles.enter(r.id); reopen([profiles.ticket(r.id)]); } return r; },
+      open: (id, pass) => { const c = profiles.check(id, pass); if (c.ok && id !== me) { profiles.enter(id); reopen([profiles.ticket(id)]); } return c; },
+      edit: (o) => profiles.edit(o), password: (...x) => profiles.password(...x), ask: (v) => profiles.ask(v), lock: () => reopen(['--pick']),
+      remove: (pass) => { const c = profiles.check(me, pass); if (!c.ok) return c; const r = profiles.remove(me); if (r.self) reopen([]); return r; },
+    };
+    const r = Object.hasOwn(DO, what) ? DO[what](...a) : null; return what === 'state' ? profiles.state() : { ...r, state: profiles.state() };
+  });
   onUI('init', () => ({ settings: S(), icons, state: tabs.state(), platform: process.platform, engines: Object.fromEntries(Object.entries(ENGINES).map(([k, v]) => [k, v.name])), version: app.getVersion(), chrome: process.versions.chrome }));
   onUI('set', (p, v) => set(p, v));
   onUI('slot', (r) => { const n = (x) => Math.max(0, Math.round(+x || 0)); tabs.slot = { x: n(r.x), y: n(r.y), width: n(r.width), height: n(r.height), radius: n(r.radius) }; tabs.layout(); pet?.wake(); });
@@ -565,9 +582,20 @@ function createWindow() {
   win.webContents.loadFile(path.join(ROOT, 'ui/index.html'));
   nativeTheme.themeSource = S().design.mode;
 }
-const fromArgs = (argv) => argv.slice(app.isPackaged ? 1 : 2).map((a) => { if (a.startsWith('-')) return null; if (/^(https?|file):/.test(a)) return asURL(a); return /\.(html?|pdf|svg)$/i.test(a) && fs.existsSync(a) ? pathToFileURL(path.resolve(a)).href : null; }).filter(Boolean);
+const fromArgs = (argv, cwd = process.cwd()) => argv.slice(app.isPackaged ? 1 : 2).map((a) => { if (a.startsWith('-')) return null; if (/^(https?|file):/i.test(a)) return asURL(a); const f = path.resolve(cwd, a); return /\.([sx]?html?|pdf|svg)$/i.test(a) && fs.existsSync(f) ? pathToFileURL(f).href : null; }).filter(Boolean);
+// Ссылки, которые другая программа прислала раньше, чем открылось окно (например, пока человек вводит пароль профиля).
+const waiting = [];
+function visit(urls) { if (!tabs) return waiting.push(...urls); if (closed()) return; if (win.isMinimized()) win.restore(); win.focus(); urls.forEach((u) => tabs.create(u)); }
+/** Перезапуск в другой профиль. Скачанное обновление ставится тут же. */
+function reopen(args) {
+  if (tabs && !closed()) { Object.assign(store.read('session', {}), tabs.snapshot()); store.save('session'); } store.flushAll();
+  if (updater?.state().phase === 'ready') return updater.install();
+  // Ссылка, с которой браузер запустили, дождётся нужного профиля.
+  const urls = tabs ? [] : [...fromArgs(process.argv), ...waiting];
+  app.relaunch({ args: [...(app.isPackaged ? [] : OWN.filter((a) => !/^--(ticket|pick)|^(https?|file):|\.([sx]?html?|pdf|svg)$/i.test(a))), ...args, ...(urls.length ? ['--', ...urls] : [])] }); quitting = true; setTimeout(() => app.quit(), 50);
+}
 function openStart() {
-  const s = store.read('session', {}), urls = fromArgs(process.argv);
+  const s = store.read('session', {}), urls = [...fromArgs(process.argv), ...waiting.splice(0)];
   if (S().general.startup === 'restore' && s.tabs?.length) {
     const l = [...s.tabs], a = s.active || 0;
     const made = l.map((t) => tabs.create(t.url, { ...t, sleep: true, active: false }));
@@ -584,8 +612,9 @@ process.on('uncaughtException', (e) => {
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance', (_e, argv) => { if (!win) return; if (win.isMinimized()) win.restore(); win.focus(); const u = argv.filter((a) => /^https?:/.test(a)); u.forEach((x) => tabs.create(x)); });
-  app.on('open-url', (e, url) => { e.preventDefault(); if (tabs && asURL(url)) tabs.create(url); });
+  app.on('second-instance', (_e, argv, cwd) => { gate?.focus(); visit(fromArgs(argv, cwd)); });
+  app.on('open-url', (e, url) => { e.preventDefault(); if (asURL(url)) visit([asURL(url)]); });
+  app.on('open-file', (e, f) => { e.preventDefault(); visit([pathToFileURL(f).href]); });
   app.on('login', async (e, wc, _d, info, cb) => {
     e.preventDefault();
     const t = tabs.byWC(wc); const a = await prompts.ask({ kind: 'login', tabId: t?.id, host: info.host, text: info.realm ? `просит войти: ${info.realm}` : 'просит логин и пароль' });
@@ -601,16 +630,23 @@ else {
     store.read('history', []).length = 0; store.save('history'); store.flushAll();
     Promise.all([session.defaultSession.clearStorageData(), session.defaultSession.clearCache()]).finally(() => app.quit());
   });
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
+    const installed = app.isPackaged && fs.existsSync(path.join(process.resourcesPath, 'app-update.yml'));
+    browser = makeBrowser({ profiles, installed }); setTimeout(() => browser.start(), 4000);
+    if (start.need) {
+      gate = openGate({ mode: start.need, profiles, browser, tokens: tokens(), design: S().design, icons, go: reopen, blank: store.lost('settings') });
+      if (!app.isPackaged && process.env.INTERIA_GATE) require(process.env.INTERIA_GATE)({ gate, profiles, app });
+      const r = await gate.promise; if (!r || quitting) return; if (r.kind) set('pet.kind', r.kind); if (r.section) { set('panel.section', r.section); set('panel.open', true); }
+    }
     setFetch(net.fetch.bind(net)); meteo.setGet(net.fetch.bind(net));
     // Незавершённые загрузки прошлого запуска уже не продолжить.
     store.read('downloads', []).forEach((d) => { if (d.state === 'progress' || d.state === 'paused') d.state = 'interrupted'; });
     setupSession(session.defaultSession); setupSession(session.fromPartition(PARTITION_PRIVATE));
     createWindow(); openStart();
     pet = makePet({ win, tabs, settings: S, set, store, bubble, raise: raiseOverlay, busy: () => overlayMode === 'suggest' || prompts.items.length > 0, popup: (l, p) => menus.popup(l, p), toUI });
-    win.once('show', () => pet.start());
+    win.once('show', () => { pet.start(); gate?.done(); gate = null; }); win.on('focus', async () => toUI('browser', await browser.state()));
     cloud = makeCloud({ store, safeStorage, fetch: net.fetch.bind(net), config: path.join(ROOT, 'cloud.json'), set, bookmarksChanged: () => { store.save('bookmarks'); toUI('changed', 'bookmarks'); tabs.changed(); }, changed: () => { toUI('cloud', cloud?.state()); toUI('settings', S()); } }); cloud.start();
     updater = makeUpdater({ settings: S, toast, changed: () => toUI('update', updater.state()) });
-    if (!app.isPackaged && process.env.INTERIA_TEST) require(process.env.INTERIA_TEST)({ win, overlay, tabs, set, store, act, prompts, notes, importFile, importUI, pw, updater, makeUpdater, toUI, toast, S, pet, cloud, makeCloud });
+    if (!app.isPackaged && process.env.INTERIA_TEST) require(process.env.INTERIA_TEST)({ win, overlay, tabs, set, store, act, prompts, notes, importFile, importUI, pw, updater, makeUpdater, toUI, toast, S, pet, cloud, makeCloud, profiles, browser, reopen });
   });
 }

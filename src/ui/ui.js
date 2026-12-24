@@ -1,19 +1,5 @@
 /* Каркас окна: вкладки, адресная строка, полосы, тема. */
-const $ = (s) => document.querySelector(s);
-const api = window.interia;
-let S, st, icons, engines, info;
-
-function ic(name, cls) {
-  const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 256 256'); s.setAttribute('aria-hidden', 'true'); if (cls) s.setAttribute('class', cls);
-  for (const [t, a] of icons[name] || []) { const c = document.createElementNS(NS, t); for (const k in a) c.setAttribute(k, a[k]); s.append(c); }
-  return s;
-}
-function h(tag, p = {}, ...kids) {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(p)) { if (v == null || v === false) continue; if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'style') e.style.cssText = v; else if (k in e && k !== 'list') e[k] = v; else e.setAttribute(k, v === true ? '' : v); }
-  e.append(...kids.flat().filter((x) => x != null && x !== false)); return e;
-}
-const ib = (icon, title, onclick, p = {}) => h('button', { type: 'button', className: 'ib', title, ariaLabel: title.replace(/ \(.*\)$/, ''), onclick, ...p }, ic(icon));
+let S, st, engines, info;
 const below = (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.bottom + 4 }; };
 const set = (p, v) => { const k = p.split('.'), l = k.pop(); let o = S; k.forEach((x) => (o = o[x])); o[l] = v; if (p.startsWith('design')) applyDesign(); api.call('set', p, v); };
 const pretty = (u) => { try { return decodeURI(u).replace(/^https?:\/\/(www\.)?/, '').replace(/^([^/?#]+)\/$/, '$1'); } catch { return u; } };
@@ -57,7 +43,7 @@ function build() {
   $('#inaddr').append(h('button', { type: 'button', className: 'ib', id: 'zoom', title: 'Вернуть 100%', onclick: () => api.call('tab', 'zoom0') }), h('button', { type: 'button', className: 'ib', id: 'shield', title: 'Заблокированные запросы', onclick: (e) => api.call('menu', 'site', below(e.currentTarget)) }, ic('shield-check'), h('span')),
     ib('reader', 'Режим чтения (F9)', () => api.call('act', 'reader'), { id: 'rd' }), ib('languages', 'Перевести страницу (Ctrl+Shift+E)', () => api.call('act', 'translate'), { id: 'tr' }), ib('star', 'В закладки (Ctrl+D)', () => api.call('act', 'star'), { id: 'star' }));
   $('#tools').append(h('button', { type: 'button', className: 'ib', id: 'pb', ariaLabel: 'Домик питомца', onclick: (e) => api.call('pet', 'menu', below(e.currentTarget)) }, h('canvas')), ib('notebook-pen', 'Заметки', () => openPanel('notes', true), { id: 'nt' }), ib('download', 'Загрузки (Ctrl+J)', () => openPanel('downloads', true), { id: 'dl' }),
-    ib('panel-right', 'Показать или спрятать панель (Ctrl+B)', () => togglePanel(), { id: 'pt' }), ib('ellipsis-vertical', 'Меню', (e) => api.call('menu', 'main', below(e.currentTarget)), { id: 'mm' }));
+    ib('user', 'Аккаунт', () => openPanel('account', true), { id: 'me' }), ib('panel-right', 'Показать или спрятать панель (Ctrl+B)', () => togglePanel(), { id: 'pt' }), ib('ellipsis-vertical', 'Меню', (e) => api.call('menu', 'main', below(e.currentTarget)), { id: 'mm' }));
   $('#newtab').append(ic('plus')); $('#newtab').onclick = () => api.call('tab', 'new');
   $('#site').onclick = (e) => api.call('menu', 'site', below(e.currentTarget));
   $('#strip').ondblclick = (e) => { if (e.target.id === 'tabs') api.call('tab', 'new'); };
@@ -195,6 +181,8 @@ addEventListener('DOMContentLoaded', async () => {
   api.on('prompts', drawPrompts);
   api.on('focus-address', () => { const u = $('#url'); if (document.activeElement === u) u.select(); else u.focus(); });
   api.on('find', openFind); api.on('page-focus', () => { if (document.activeElement === $('#url')) $('#url').blur(); });
+  api.on('profile', (p) => { prof = p; drawMe(); drawProfile(); }); api.on('browser', (b) => { brow = b; drawBrowser(); });
+  api.call('profile', 'state').then((p) => { prof = p; drawMe(); drawProfile(); });
   api.on('suggest-picked', () => { editing = false; items = []; $('#url').blur(); draw(); });
   api.on('panel-toggle', togglePanel); api.on('panel-open', (k) => openPanel(k));
   api.on('changed', (n) => listChanged(n)); api.on('cloud', (c) => { if (c) { cloudState = c; if (c.status === 'busy') accNote = ''; drawAccount(); } }); api.on('update', (u) => { upd = u; drawUpdate(); });

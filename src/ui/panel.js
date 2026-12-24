@@ -117,13 +117,13 @@ const PAGES = {
     H('Кнопки в панели', 'buttons'), ...Object.entries({ translate: 'Перевести', copy: 'Копировать', search: 'Искать', speak: 'Прочитать вслух', mark: 'Маркер', note: 'В заметки', quote: 'Цитата со ссылкой', wiki: 'Википедия', layout: 'Исправить раскладку' }).map(([k, t]) => sw(t, 'sel.buttons.' + k)),
     H('Не показывать на сайтах', 'eye-slash'), siteList('sel.off', 'Пока таких сайтов нет. Отключить панель на сайте можно правой кнопкой мыши.'),
   ],
-  general: () => { setTimeout(async () => { upd = await api.call('update'); drawUpdate(); }); return [
-    sel('Поисковик', 'general.engine', engines), sw('Подсказки поисковика при вводе', 'general.suggest'),
+  general: () => { setTimeout(async () => { brow = await api.call('browser', 'state'); drawBrowser(); }); setTimeout(async () => { upd = await api.call('update'); drawUpdate(); }); return [
+    h('div', { id: 'brow' }), sel('Поисковик', 'general.engine', engines), sw('Подсказки поисковика при вводе', 'general.suggest'),
     seg('При запуске', 'general.startup', { restore: 'Прежние вкладки', new: 'Новая вкладка' }), field('Домашняя страница', 'general.home', 'Пусто — новая вкладка'), sw('Спрашивать, куда сохранять файлы', 'general.askDownload'),
     H('Обновления', 'update'), sw('Скачивать новые версии самому', 'general.update'), h('div', { id: 'upd' }),
     H('Клавиши', 'keyboard'), h('div', {}, [['Ctrl+B', 'спрятать или показать панель'], ['Ctrl+T', 'новая вкладка'], ['Ctrl+Shift+N', 'приватная вкладка'], ['Ctrl+Shift+T', 'вернуть закрытую'], ['Ctrl+Shift+E', 'перевести страницу'], ['F9', 'режим чтения'], ['Ctrl+Shift+D', 'две страницы рядом'], ['Ctrl+Shift+K', 'тёмный вид сайта'], ['Ctrl+Shift+S', 'снимок страницы'], ['Ctrl+F', 'найти на странице'], ['Ctrl+L', 'адресная строка']].map(([k, t]) => h('div', { className: 'opt' }, h('span', {}, t), h('span', { style: 'color:var(--muted);white-space:nowrap' }, k)))),
   ]; },
-  account: () => { const box = h('div', { id: 'acc' }); setTimeout(async () => { cloudState = (await api.call('cloud', 'state')).state; accNote = ''; drawAccount(true); }); return [box]; },
+  account: () => { const box = h('div', { id: 'acc' }); setTimeout(() => drawProfile(true)); setTimeout(async () => { cloudState = (await api.call('cloud', 'state')).state; accNote = ''; drawAccount(true); }); return [h('div', { id: 'prof' }), h('details', { className: 'fold', open: !!cloudState.email }, h('summary', {}, ic('cloud'), 'Обмен между компьютерами'), box)]; },
   passwords: () => { setTimeout(fillPass); return [h('div', { id: 'pwtop' }), h('div', { id: 'pwlist' }),
     H('Настройки', 'settings-2'), sw('Предлагать сохранить пароль после входа', 'passwords.ask'), sw('Подсказывать сохранённые логины в полях входа', 'passwords.fill'), h('div', { className: 'two' }, btn('Перенести из браузера', () => openPanel('import'), 'import')), h('div', { className: 'two' }, sure('Сохранить все в файл CSV', () => api.call('pw-export'), 'Файл не зашифрован. Сохранить?')),
     H('Не предлагать на сайтах', 'eye-slash'), siteList('passwords.never', 'Сюда попадут сайты, для которых вы нажали «Никогда».')]; },
@@ -177,6 +177,38 @@ function listChanged(n) { if (n === 'passwords' && drawn === n && !$('#pwform'))
 
 /* Обновления */
 let upd = { on: false };
+/* ---------- Основной браузер ---------- */
+let brow = null;
+function drawBrowser() {
+  const box = $('#brow'), b = brow; if (!box || !b) return;
+  box.replaceChildren(h('div', { className: 'who', style: 'margin:0 0 12px' }, h('span', { className: 'bdg' }, ic(b.on ? 'check' : 'browsers')), h('div', {}, h('b', {}, b.on ? 'Interia — основной браузер' : 'Основной браузер'), hint(b.on ? 'Ссылки из других программ открываются здесь.' : b.why || (b.opened ? 'Нажмите «По умолчанию» рядом с Interia в открывшихся параметрах. В Windows 10 выберите Interia в строке «Веб-браузер».' : 'Сейчас ссылки из других программ открывает другой браузер.')), b.error && h('p', { className: 'hint no' }, b.error))),
+    ...(b.can && !b.on ? [h('div', { className: 'two', style: 'margin:0 0 14px' }, btn('Сделать основным', async () => { brow = await api.call('browser', 'make'); drawBrowser(); }, 'star', 'pri'))] : []));
+}
+/* ---------- Профиль на этом компьютере ---------- */
+let prof = null, profView = '';
+function drawMe() { const b = $('#me'), me = prof?.me; if (!b) return; b.querySelector('.ava')?.remove(); if (me) b.prepend(ava(me)); b.title = me ? me.name : 'Аккаунт'; b.setAttribute('aria-label', b.title); }
+async function profAct(err, what, ...a) { const r = await api.call('profile', what, ...a); if (r.state) prof = r.state; if (r.error) { err?.replaceChildren(r.error, r.hint ? ' Подсказка: ' + r.hint : ''); return r; } drawMe(); return r; }
+function drawProfile(force) {
+  const box = $('#prof'), p = prof; if (!box || !p) return; const key = JSON.stringify(p); if (!force && key === profView) return; profView = key;
+  const err = () => h('p', { className: 'hint no', role: 'alert' }), pri = (t, i) => h('button', { type: 'submit', className: 'btn pri' }, i && ic(i), t), form = (f, ...k) => h('form', { className: 'accform', noValidate: true, onsubmit: (e) => { e.preventDefault(); f(); } }, k);
+  const f = (o) => h('input', { className: 'f', type: 'password', ...o }), again = () => drawProfile(true);
+  const maker = (first) => { const e = err(), x = profileFields(p); return form(async () => { const bad = x.bad(); if (bad) return e.replaceChildren(bad); const r = await profAct(e, 'create', { ...x.value(), fresh: !first }); if (!r.error) again(); }, x.el, e, h('div', { className: 'two' }, pri(first ? 'Зарегистрироваться' : 'Создать и открыть', 'user'))); };
+  const fold = (icon, t, make) => { const d = h('details', { className: 'fold', ontoggle: () => { if (d.open && d.childElementCount < 2) d.append(make()); } }, h('summary', {}, ic(icon), t)); return d; };
+  if (!p.me) return box.replaceChildren(h('p', {}, 'Создайте профиль с именем, портретом и паролем. Нынешние закладки, вкладки и настройки останутся в нём.'), maker(true), hint('Профиль хранится только на этом компьютере. Почта и интернет не нужны.'),
+    fold('plus', 'Профиль для другого человека', () => maker(false)));
+  const others = p.list.filter((x) => x.id !== p.id);
+  const openRow = (x) => { const e = err(), row = h('div', {}, h('div', { className: 'it' }, ava(x), h('button', { type: 'button', className: 'bd', title: 'Открыть профиль', onclick: async () => {
+    if (!x.locked) return profAct(e, 'open', x.id); if (row.querySelector('form')) return; const i = f({ placeholder: 'Пароль', ariaLabel: 'Пароль: ' + x.name }); row.append(form(async () => { await profAct(e, 'open', x.id, i.value); i.select(); }, i, e, h('div', { className: 'two' }, pri('Войти')))); i.focus();
+  } }, h('div', {}, x.name)), x.locked && ic('lock')), e); return row; };
+  box.replaceChildren(h('div', { className: 'who' }, ava(p.me, 'big'), h('div', {}, h('b', {}, p.me.name), hint(p.me.locked ? 'Вход по паролю' : 'Вход без пароля'))),
+    h('div', { className: 'two' }, btn(p.me.locked ? 'Заблокировать' : 'Сменить профиль', () => profAct(null, 'lock'), p.me.locked ? 'lock' : 'user')), hint('Браузер перезапустится и покажет окно входа. Вкладки вернутся.'),
+    ...(others.length ? [H('Другие профили', 'browsers'), h('div', { className: 'others' }, others.map(openRow)), (() => { const i = h('input', { type: 'checkbox', className: 'sw', role: 'switch', checked: p.ask, onchange: () => profAct(null, 'ask', i.checked) }); return h('label', { className: 'opt' }, h('span', {}, 'Спрашивать при запуске, кто пользуется'), i); })()] : []),
+    fold('plus', 'Добавить профиль', () => maker(false)),
+    fold('palette', 'Имя и портрет', () => { const e = err(), x = profileFields(p, p.me, { pass: false }); return form(async () => { const r = await profAct(e, 'edit', x.value()); if (!r.error) again(); }, x.el, e, h('div', { className: 'two' }, pri('Сохранить'))); }),
+    fold('lock', p.me.locked ? 'Сменить или убрать пароль' : 'Поставить пароль', () => { const e = err(), old = f({ ariaLabel: 'Нынешний пароль' }), a = f({ autocomplete: 'new-password', placeholder: p.me.locked ? 'Пусто — войти можно будет без пароля' : 'Не меньше 4 знаков' }), b = f({ autocomplete: 'new-password' }), n = h('input', { className: 'f', maxLength: 80 });
+      return form(async () => { if (a.value !== b.value) return e.replaceChildren('Пароли не совпадают'); if (!a.value && !p.me.locked) return e.replaceChildren('Введите пароль'); const r = await profAct(e, 'password', old.value, a.value, n.value); if (!r.error) again(); }, p.me.locked && h('label', { className: 'stack' }, 'Нынешний пароль', old), h('label', { className: 'stack' }, 'Новый пароль', a), h('label', { className: 'stack' }, 'Ещё раз', b), h('label', { className: 'stack' }, 'Подсказка для себя', n), e, h('div', { className: 'two' }, pri('Сохранить')), hint('Пароль закрывает вход в профиль, но не шифрует файлы на диске. Восстановить забытый пароль нельзя.')); }),
+    fold('trash-2', 'Удалить профиль', () => { const e = err(), i = p.me.locked && f({ placeholder: 'Пароль', ariaLabel: 'Пароль' }); return h('div', {}, hint('Закладки, история, вкладки, настройки и сохранённые пароли этого профиля сотрутся с компьютера.'), i, e, h('div', { className: 'two' }, sure('Удалить', () => profAct(e, 'remove', i ? i.value : ''), 'Удалить навсегда?'))); }));
+}
 /* ---------- Аккаунт ---------- */
 let cloudState = {}, accNote = '', accBad = false, accView = '';
 async function cloudAct(b, what, ...a) {
@@ -192,7 +224,7 @@ function drawAccount(force) {
   const pri = (t, i) => h('button', { type: 'submit', className: 'btn pri' }, i && ic(i), t);
   if (view === 'setup') {
     const u = inp({ placeholder: 'https://….supabase.co', ariaLabel: 'Адрес проекта', spellcheck: false }), k = inp({ placeholder: 'sb_publishable_…', ariaLabel: 'Ключ publishable', spellcheck: false });
-    box.replaceChildren(h('p', {}, 'С аккаунтом закладки, оформление, питомец и остальные настройки одинаковы на всех ваших компьютерах. Без него браузер работает так же.'), H('Подключить облако', 'cloud'), hint('Нужен бесплатный проект Supabase, один на всех. Как его создать, написано в README, раздел «Аккаунт и облако».'),
+    box.replaceChildren(h('p', {}, 'С аккаунтом закладки, оформление, питомец и остальные настройки одинаковы на всех ваших компьютерах. Без него браузер работает так же.'), H('Подключить облако', 'cloud'), hint('Нужен бесплатный проект Supabase, один на всех. Как его создать, написано в README, раздел «Обмен между компьютерами».'),
       form((b) => cloudAct(b, 'connect', u.value, k.value), h('label', { className: 'stack' }, 'Адрес проекта', u), h('label', { className: 'stack' }, 'Ключ publishable', k), h('div', { className: 'two' }, pri('Подключить')), note));
   } else if (view === 'out') {
     const e = inp({ type: 'email', autocomplete: 'username', ariaLabel: 'Почта', placeholder: 'name@example.com' }), p = inp({ type: 'password', autocomplete: 'current-password', ariaLabel: 'Пароль', placeholder: 'Не меньше 8 знаков' });
