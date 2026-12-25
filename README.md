@@ -131,3 +131,12 @@ npm start
 ## Чужие части
 
 Шрифты Onest и Unbounded: SIL Open Font License. Значки Phosphor: MIT (`licenses/phosphor.txt`). Библиотека koffi: MIT (`licenses/koffi.txt`). Логотипы сайтов Simple Icons: CC0, сами знаки принадлежат их владельцам. Режим чтения: Mozilla Readability, Apache 2.0. QR-код: qrcode-generator, MIT. Обновления: electron-updater, MIT. Погода: Open-Meteo, CC BY 4.0, бесплатно для некоммерческого использования. Рисунки фонов и кот сделаны нейросетью, «Лавандовая ночь» нарисована кодом. Electron: MIT, лицензии Chromium лежат рядом с приложением.
+
+## Блокировщик рекламы (AdGuard-движок)
+- Запросы фильтруются движком `@adguard/tsurlfilter`, скрытие элементов и скриптлеты — `@adguard/scriptlets`. Обе библиотеки под GPL-3.0, поэтому Interia распространяется под GPL-3.0.
+- Раздел «Реклама» в правой панели: вкл/выкл, списки, счётчик, свои правила, исключения сайтов. Правый клик на элементе → «Заблокировать элемент».
+- Списки встроены; кнопка «Обновить списки» скачивает свежие версии с easylist-downloads.adblockplus.org.
+
+## Linux
+- Сборки: `Interia-1.6.0.AppImage` (запускается из терминала или файловым менеджером) и `Interia-linux-x64.tar.gz` (распаковать и запустить `./Interia`).
+- Если система ругается на песочницу Chromium, запускайте с `--no-sandbox`.

@@ -3,7 +3,8 @@ const eq = require('node:assert/strict');
 const { needsTranslation, detect } = require('../src/main/lang');
 const S = require('../src/main/smart');
 const { asURL } = require('../src/main/address');
-const { shouldBlock } = require('../src/main/blocker');
+const blocker = require('../src/main/blocker');
+const { shouldBlock } = blocker;
 const { chunks, spread, relay } = require('../src/main/translate');
 const T = require('../src/shared/theme');
 
@@ -39,11 +40,14 @@ test('адрес или поиск', () => {
   eq.equal(asURL('почта.рф').startsWith('https://xn--'), true);
   for (const t of ['3.14', 'как дела', 'javascript:alert(1)', 'node.js vs deno', 'слово']) eq.equal(asURL(t), null, t);
 });
-test('блокируются только сторонние трекеры', () => {
+test('блокируются только сторонние трекеры', async () => {
+  await blocker.load();
   eq.equal(shouldBlock('https://www.google-analytics.com/a.js', 'script', 'https://news.com'), true);
   eq.equal(shouldBlock('https://cdn.news.com/a.js', 'script', 'https://news.com'), false);
   eq.equal(shouldBlock('https://segment.com/', 'mainFrame', ''), false);
   eq.equal(shouldBlock('https://api.segment.com/x', 'xhr', 'https://segment.com/'), false);
+  eq.equal(shouldBlock('https://securepubads.g.doubleclick.net/tag/js/gpt.js', 'script', 'https://news.com'), true);
+  eq.equal(shouldBlock('https://mc.yandex.ru/metrika/tag.js', 'script', 'https://habr.com'), true);
 });
 test('длинный текст режется без потерь', () => {
   const t = 'Привет, мир. '.repeat(120) + 'ж'.repeat(900);

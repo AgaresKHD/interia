@@ -30,3 +30,7 @@
 The author of Interia does not collect any user data. There is no analytics or advertising, and an account is optional. History, bookmarks, notes, settings, saved passwords (encrypted with the operating system key) and site data stay on your computer.
 
 The browser sends data only to the sites you open and to the services behind its features: the chosen search engine (queries and typed text for suggestions), translators Google, Yandex and MyMemory (text you translate), Wikipedia (the word you look up), Open-Meteo (your chosen city), open.er-api.com (exchange rates, no user data) GitHub (update checks) and, only if you sign in to an optional account, a Supabase project (your email, bookmarks and browser settings; never site passwords, history or cookies; removable with one button). Questions: the Issues section of the project repository.
+
+## Блокировщик рекламы
+- Списки фильтров скачиваются с easylist-downloads.adblockplus.org только по кнопке «Обновить списки». Запросов на сервер Interia нет.
+- Счётчик заблокированного хранится только на вашем компьютере (`adstats.json`), ничего не отправляется.

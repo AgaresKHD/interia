@@ -24,6 +24,8 @@
     "electron-builder": "26.18.0"
   },
   "dependencies": {
+    "@adguard/scriptlets": "3.0.1",
+    "@adguard/tsurlfilter": "7.0.1",
     "electron-updater": "6.8.11",
     "koffi": "3.5.1"
   },
