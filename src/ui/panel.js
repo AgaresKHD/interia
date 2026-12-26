@@ -1,5 +1,5 @@
 /* Правая панель: дизайн, выделение, общие, приватность, закладки, история, загрузки, заметки. */
-const SECTIONS = { tools: ['tools', 'Инструменты'], design: ['palette', 'Дизайн'], pet: ['cat', 'Питомец'], select: ['text-select', 'Выделенный текст'], general: ['settings-2', 'Общие'], account: ['user', 'Аккаунт'], privacy: ['shield-check', 'Приватность'], bookmarks: ['bookmark', 'Закладки'], history: ['history', 'История'], downloads: ['download', 'Загрузки'], notes: ['notebook-pen', 'Заметки'], passwords: ['key', 'Пароли'], import: ['import', 'Перенос'] };
+const SECTIONS = { tools: ['tools', 'Инструменты'], design: ['palette', 'Дизайн'], pet: ['cat', 'Питомец'], select: ['text-select', 'Выделенный текст'], general: ['settings-2', 'Общие'], account: ['user', 'Аккаунт'], privacy: ['shield-check', 'Приватность'], adblock: ['sparkles', 'Реклама'], bookmarks: ['bookmark', 'Закладки'], history: ['history', 'История'], downloads: ['download', 'Загрузки'], notes: ['notebook-pen', 'Заметки'], passwords: ['key', 'Пароли'], import: ['import', 'Перенос'] };
 let petTimer, syncs = [], drawn = null, query = '';
 const get = (p) => p.split('.').reduce((o, k) => o[k], S);
 const syncPanel = () => syncs.forEach((f) => f());
@@ -128,10 +128,36 @@ const PAGES = {
     H('Настройки', 'settings-2'), sw('Предлагать сохранить пароль после входа', 'passwords.ask'), sw('Подсказывать сохранённые логины в полях входа', 'passwords.fill'), h('div', { className: 'two' }, btn('Перенести из браузера', () => openPanel('import'), 'import')), h('div', { className: 'two' }, sure('Сохранить все в файл CSV', () => api.call('pw-export'), 'Файл не зашифрован. Сохранить?')),
     H('Не предлагать на сайтах', 'eye-slash'), siteList('passwords.never', 'Сюда попадут сайты, для которых вы нажали «Никогда».')]; },
   import: () => { const box = h('div'); drawImport(box); return [box]; },
+  adblock: () => {
+    const box = h('div', { id: 'ab' });
+    const stat = h('div', { className: 'it' }); const lists = h('div');
+    const ruleBox = h('textarea', { className: 'f', rows: 4, placeholder: 'example.com##.banner\n||ads.example.net^', ariaLabel: 'Свои правила' });
+    const note = h('p', { className: 'hint' });
+    const paint = async () => {
+      const st = await api.call('adblock', 'stats');
+      stat.replaceChildren(h('span', { className: 'bd' }, h('div', {}, `Заблокировано: ${st.total}`), h('small', {}, `Сегодня: ${st.today} · правил: ${st.rules}` + (st.updated ? ` · списки от ${st.updated}` : ' · списки встроены в программу'))));
+      lists.replaceChildren(...st.lists.map((l) => sw2(l)));
+    };
+    const sw2 = (l) => { const i = h('input', { type: 'checkbox', className: 'sw', role: 'switch', checked: l.on, onchange: () => { set('adblock.lists', { ...S.adblock.lists, [l.id]: i.checked }); } }); return h('label', { className: 'opt' }, h('span', {}, h('div', {}, l.name), h('small', { style: 'color:var(--muted)' }, l.desc)), i); };
+    const upd = btn('Обновить списки', async () => { upd.disabled = true; note.textContent = 'Скачиваю…'; const r = await api.call('adblock', 'update'); upd.disabled = false; note.textContent = r.ok ? `Обновлено списков: ${r.ok}` + (r.failed.length ? '. Не удалось: ' + r.failed.join(', ') : '') : 'Не удалось скачать: ' + (r.failed.join(', ') || 'нет связи'); paint(); }, 'rotate-cw');
+    setTimeout(paint);
+    bind(() => {
+      if (document.activeElement !== ruleBox) ruleBox.value = S.adblock.custom;
+    });
+    return [
+      sw('Блокировать рекламу и трекеры', 'adblock.on'), sw('Скрывать рекламные блоки на страницах', 'adblock.cosmetic'),
+      h('div', { className: 'two' }, stat),
+      H('Списки фильтров', 'shield-check'), lists,
+      h('div', { className: 'two' }, upd),
+      note,
+      H('Свои правила', 'notebook-pen'), hint('Формат как в AdGuard и uBlock: ||домен^ — блокировать, @@||домен^ — разрешить, домен##селектор — скрыть элемент. Выбрать элемент на странице можно через правый клик → «Заблокировать элемент».'),
+      ruleBox, h('div', { className: 'two' }, btn('Сохранить правила', () => { set('adblock.custom', ruleBox.value); note.textContent = 'Правила сохранены'; })),
+      H('Не блокировать на сайтах', 'shield-check'), siteList('adblock.allow', 'Сайтов-исключений нет. Добавить сайт можно через замок в адресной строке или через меню.'),
+    ].map((x) => x);
+  },
   privacy: () => [
-    sw('Блокировать рекламу и трекеры', 'privacy.block'), sw('Открывать сайты только по HTTPS', 'privacy.httpsOnly'), sw('Просить сайты не продавать мои данные', 'privacy.gpc'), sw('Удалять историю и куки при выходе', 'privacy.clearOnExit'),
+    sw('Открывать сайты только по HTTPS', 'privacy.httpsOnly'), sw('Просить сайты не продавать мои данные', 'privacy.gpc'), sw('Удалять историю и куки при выходе', 'privacy.clearOnExit'),
     H('Тёмный вид включён', 'dark'), siteList('dark.sites', 'Таких сайтов нет. Включить тёмный вид можно в «Инструментах».'),
-    H('Без блокировки', 'shield-check'), siteList('privacy.allow', 'Сайтов-исключений нет. Добавить сайт можно через замок в адресной строке.'),
     H('Разрешения сайтов', 'hand'), (() => { const b = h('div'); bind(() => { const e = Object.keys(S.privacy.perms); b.replaceChildren(...(e.length ? e.map((o) => h('div', { className: 'it' }, h('span', { className: 'bd' }, h('div', {}, o.replace(/^https?:\/\//, '')), h('small', {}, `Настроено: ${Object.keys(S.privacy.perms[o]).length}`)), ib('x', 'Забыть разрешения', () => { const p = { ...S.privacy.perms }; delete p[o]; set('privacy.perms', p); syncPanel(); }))) : [hint('Ни один сайт пока ничего не просил.')])); }); return b; })(),
     H('Удалить данные', 'cookie'), h('div', { className: 'two' }, sure('История', 'history'), sure('Куки', 'cookies'), sure('Кэш', 'cache')), hint('После удаления кук придётся заново войти на сайты.'),
   ],
