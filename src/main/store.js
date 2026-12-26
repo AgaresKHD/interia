@@ -4,7 +4,7 @@ const path = require('path');
 const { KINDS } = require('../shared/pets');
 
 const DEFAULTS = {
-  ver: 3,
+  ver: 4,
   design: {
     preset: 'amethyst', mode: 'dark', hue: 305, vivid: 70, depth: 55,
     tabs: 'top', tabShape: 'arch', density: 'cozy', frame: 8, radius: 12, font: 'onest',
@@ -18,7 +18,8 @@ const DEFAULTS = {
     off: [],
   },
   general: { engine: 'google', suggest: true, startup: 'restore', home: '', askDownload: false, update: true },
-  privacy: { block: true, httpsOnly: false, gpc: true, clearOnExit: false, allow: [], perms: {} },
+  privacy: { httpsOnly: false, gpc: true, clearOnExit: false, perms: {} },
+  adblock: { on: true, cosmetic: true, lists: { easylist: true, easyprivacy: true, ruadlist: true, counters: false, annoy: true, antiadblock: true }, custom: '', allow: [], updated: '' },
   passwords: { ask: true, fill: true, never: [] },
   dark: { sites: [] },
   reader: { size: 19, serif: true },
@@ -81,10 +82,15 @@ function upgrade(s) {
   if (!isObj(s) || !isObj(s.design)) return s;
   // Раньше был только кот, и имя было одно.
   if (!(s.ver >= 3) && isObj(s.pet) && typeof s.pet.name === 'string') s.pet.names = { cat: s.pet.name };
-  if (s.ver >= 2) { s.ver = 3; return s; }
-  const w = { arches: 'sakura', dunes: 'comet', light: 'clouds' }; s.design.wallpaper = w[s.design.wallpaper] || s.design.wallpaper;
-  if (isObj(s.sel) && s.sel.provider === 'google') s.sel.provider = 'auto';
-  s.ver = 3; return s;
+  if (!(s.ver >= 2)) {
+    const w = { arches: 'sakura', dunes: 'comet', light: 'clouds' }; s.design.wallpaper = w[s.design.wallpaper] || s.design.wallpaper;
+    if (isObj(s.sel) && s.sel.provider === 'google') s.sel.provider = 'auto';
+  }
+  // Блокировщик переехал из «Приватности» в свой раздел.
+  if (!(s.ver >= 4) && isObj(s.privacy)) {
+    s.adblock = { ...(isObj(s.adblock) ? s.adblock : {}), on: s.privacy.block !== false, allow: Array.isArray(s.privacy.allow) ? s.privacy.allow : [] };
+  }
+  s.ver = 4; return s;
 }
 let settings;
 function getSettings() {

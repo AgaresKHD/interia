@@ -10,7 +10,7 @@ const { translate, translateBlocks, setFetch, checkAll } = require('./translate'
 const { needsTranslation, base } = require('./lang');
 const { smart } = require('./smart');
 const { wiki } = require('./wiki');
-const { shouldBlock } = require('./blocker');
+const blocker = require('./blocker');
 const { swapLayout } = require('../shared/keys');
 const tools = require('./page-tools');
 const meteo = require('./weather');
@@ -131,9 +131,10 @@ function setupSession(ses) {
       const u = new URL(d.url); if (!isLocal(u.hostname) && !httpOK.has(u.hostname)) { u.protocol = 'https:'; return cb({ redirectURL: u.href }); }
     }
     if (d.resourceType === 'mainFrame' && d.method === 'GET') { const to = agent.fullSignIn(d.url); if (to) return cb({ redirectURL: to }); }
-    if (tab && p.block) {
+    const ab = S().adblock;
+    if (tab && ab.on) {
       let h = ''; try { h = new URL(tab.pending || tab.url).hostname; } catch {}
-      if (!p.allow.includes(h) && shouldBlock(d.url, d.resourceType, tab.pending || tab.url)) { tab.blocked++; tabs.changed(); return cb({ cancel: true }); }
+      if (!ab.allow.includes(h) && blocker.shouldBlock(d.url, d.resourceType, tab.pending || tab.url)) { tab.blocked++; blocker.hit(h); tabs.changed(); return cb({ cancel: true }); }
     }
     cb({});
   });
@@ -361,7 +362,32 @@ const timer = makeTimer({
     toast(text); if (Notification.isSupported()) new Notification({ title: 'Interia', body: text, icon: path.join(ROOT, 'assets/icon.png') }).show();
   },
 });
-function set(p, v) { const dark = S().dark.sites; if (store.setSetting(p, v)) { cloud?.touch(); applySettings(p); if (p.startsWith('dark')) applyDark(dark); } }
+// «Заблокировать элемент» из контекстного меню: правило пишется в свои правила.
+async function blockElement(t, x, y) {
+  const wc = t?.view?.webContents; if (!wc || wc.isDestroyed()) return;
+  let host = ''; try { host = new URL(t.url).hostname; } catch {}
+  if (!host || !/^https?:/.test(t.url)) return toast('Элементы блокируются только на сайтах');
+  const js = `(() => { const el = document.elementFromPoint(${Math.round(x)}, ${Math.round(y)});
+    if (!el || el === document.documentElement) return '';
+    const clean = (c) => /^[-_a-zA-Z0-9]+$/.test(c);
+    const one = (e) => { if (e.id && document.querySelectorAll('#' + CSS.escape(e.id)).length === 1) return '#' + CSS.escape(e.id);
+      let s = e.tagName.toLowerCase();
+      const cls = typeof e.className === 'string' ? e.className.trim().split(/\\s+/).filter(clean).slice(0, 2) : [];
+      if (cls.length) s += '.' + cls.join('.');
+      const p = e.parentElement;
+      if (p) { const sib = [...p.children].filter((k) => k.tagName === e.tagName); if (sib.length > 1) s += ':nth-of-type(' + (sib.indexOf(e) + 1) + ')'; }
+      return s; };
+    let sel = one(el), p = el.parentElement, d = 0;
+    while (p && p !== document.body && d < 2 && !sel.startsWith('#')) { sel = one(p) + ' > ' + sel; p = p.parentElement; d++; }
+    return sel; })()`;
+  let sel = ''; try { sel = await wc.executeJavaScript(js, true); } catch {}
+  if (!sel) return toast('Не удалось выбрать элемент');
+  const cur = S().adblock.custom || '';
+  set('adblock.custom', (cur ? cur + '\n' : '') + host + '##' + sel);
+  wc.insertCSS(`${sel}{display:none!important}`).catch(() => {});
+  toast('Элемент скрыт. Правило — в «Реклама» → «Свои правила»');
+}
+function set(p, v) { const dark = S().dark.sites; if (store.setSetting(p, v)) { cloud?.touch(); applySettings(p); if (p.startsWith('dark')) applyDark(dark); if (p.startsWith('adblock.')) blocker.reload(); } }
 function applySettings(p = '') {
   if (closed()) return;
   const s = S();
@@ -418,6 +444,7 @@ function registerUI() {
   onUI('update', (what) => { if (!updater) return { on: false }; if (['check', 'load', 'install'].includes(what)) updater[what](); return updater.state(); });
   onUI('cloud', async (what, ...a) => { if (!cloud) return { state: {} }; const f = Object.hasOwn(CLOUD, what) && cloud[CLOUD[what]]; const r = f ? await f(...a) : {}; return { ...r, state: cloud.state() }; });
   onUI('browser', (what) => browser[what === 'make' ? 'make' : 'state']());
+  onUI('adblock', (what) => ({ stats: () => blocker.stats(), update: () => blocker.updateLists() }[what]?.()));
   onUI('profile', (what, ...a) => {
     const me = profiles.state().id, DO = {
       create: (o) => { const r = profiles.create(o); if (!r.error && r.id !== me) { profiles.enter(r.id); reopen([profiles.ticket(r.id)]); } return r; },
@@ -570,7 +597,8 @@ function createWindow() {
     focusAddress: act.focusAddress, confirmLeave: act.confirmLeave,
     saveSession: () => { store.read('session', {}); Object.assign(store.read('session', {}), tabs.snapshot()); store.save('session'); },
   });
-  menus = makeMenus({ get win() { return win; }, get tabs() { return tabs; }, settings: S, set, toUI, toast, setPerm, permNames, ...act });
+  blocker.init(S, set, store.dir);
+  menus = makeMenus({ get win() { return win; }, get tabs() { return tabs; }, settings: S, set, toUI, toast, setPerm, permNames, blockElement, ...act });
   menus.application(); registerUI(); registerPages();
 
   const saveBounds = () => { if (win.isFullScreen()) return; const m = win.isMaximized(); Object.assign(store.read('window', {}), m ? {} : win.getBounds(), { max: m }); store.save('window'); };

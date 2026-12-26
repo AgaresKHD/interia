@@ -80,12 +80,12 @@ module.exports = function menus(ctx) {
   }
   function site(at) {
     const t = T().active, h = host(t?.url || ''), s = ctx.settings(); if (!h || t.url.startsWith('interia:')) return;
-    const origin = new URL(t.url).origin, perms = s.privacy.perms[origin] || {}, on = !s.privacy.allow.includes(h);
+    const origin = new URL(t.url).origin, perms = s.privacy.perms[origin] || {}, on = !s.adblock.allow.includes(h);
     const names = ctx.permNames;
     popup([
       { label: t.error ? 'Страница не загрузилась' : t.url.startsWith('https:') ? 'Соединение защищено' : 'Соединение не защищено', enabled: false },
       { label: `Заблокировано запросов: ${t.blocked}`, enabled: false }, SEP,
-      { label: 'Блокировать рекламу и трекеры здесь', type: 'checkbox', checked: on && s.privacy.block, enabled: s.privacy.block, click: () => { toggle('privacy.allow', s.privacy.allow, h); T().reload(); } },
+      { label: 'Блокировать рекламу здесь', type: 'checkbox', checked: on && s.adblock.on, enabled: s.adblock.on, click: () => { toggle('adblock.allow', s.adblock.allow, h); T().reload(); } },
       { label: 'Панель над выделенным текстом здесь', type: 'checkbox', checked: !s.sel.off.includes(h) && s.sel.enabled, enabled: s.sel.enabled, click: () => toggle('sel.off', s.sel.off, h) },
       ...(Object.keys(perms).length ? [SEP, ...Object.entries(perms).map(([k, v]) => ({ label: `${names[k] || k}: ${v === 'allow' ? 'разрешено' : 'запрещено'}`, submenu: [['allow', 'Разрешить'], ['deny', 'Запретить'], [null, 'Спрашивать']].map(([val, label]) => ({ label, type: 'radio', checked: val === v, click: () => ctx.setPerm(origin, k, val) })) }))] : []), SEP,
       { label: 'Удалить данные этого сайта', click: async () => { await t.view.webContents.session.clearStorageData({ origin }); T().reload(); ctx.toast('Куки и данные сайта удалены'); } },
@@ -105,7 +105,10 @@ module.exports = function menus(ctx) {
     if (!sel && !p.linkURL && !p.isEditable && p.mediaType === 'none') tpl.push(
       { label: 'Назад', enabled: wc.navigationHistory.canGoBack(), click: () => T().back(t) }, { label: 'Вперёд', enabled: wc.navigationHistory.canGoForward(), click: () => T().forward(t) }, { label: 'Обновить', click: () => T().reload() }, SEP,
       { label: t.translated ? 'Вернуть оригинал' : 'Перевести страницу', click: () => ctx.translatePage() }, { label: t.reader ? 'Закрыть режим чтения' : 'Режим чтения', click: () => ctx.reader() }, { label: 'Сохранить страницу…', click: () => ctx.savePage(t) }, { label: 'Снимок страницы', click: () => ctx.shot() }, SEP);
-    if (h && /^http/.test(t.url)) tpl.push({ label: 'Панель над выделенным текстом', type: 'checkbox', checked: s.sel.enabled && !s.sel.off.includes(h), enabled: s.sel.enabled, click: () => toggle('sel.off', s.sel.off, h) });
+    if (h && /^http/.test(t.url)) {
+      tpl.push({ label: 'Панель над выделенным текстом', type: 'checkbox', checked: s.sel.enabled && !s.sel.off.includes(h), enabled: s.sel.enabled, click: () => toggle('sel.off', s.sel.off, h) });
+      if (s.adblock.on && !s.adblock.allow.includes(h)) tpl.push({ label: 'Заблокировать элемент', click: () => ctx.blockElement(t, p.x, p.y) });
+    }
     tpl.push({ label: 'Посмотреть код', click: () => { wc.inspectElement(p.x, p.y); } });
     popup(tpl);
   }

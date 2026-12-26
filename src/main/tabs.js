@@ -2,6 +2,7 @@ const { WebContentsView, session } = require('electron');
 const path = require('path');
 const { asURL, searchURL } = require('./address');
 const { agentFor } = require('./agent');
+const blocker = require('./blocker');
 
 const HOME = 'interia://newtab/';
 const READER = 'interia://reader/';
@@ -102,10 +103,31 @@ class Tabs {
     const priv = tab.private;
     // Имя браузера в самой странице должно совпадать с тем, что ушло в запросе.
     // Менять его посреди перехода нельзя, Chromium от этого падает, поэтому только когда страница уже сменилась.
-    wc.on('did-navigate', (_e, url) => { const ua = agentFor(url); if (!wc.isDestroyed() && wc.getUserAgent() !== ua) wc.setUserAgent(ua); });
+    let cssKey = null;
+    wc.on('did-navigate', (_e, url) => {
+      const ua = agentFor(url); if (!wc.isDestroyed() && wc.getUserAgent() !== ua) wc.setUserAgent(ua);
+      // Косметика: скрываем рекламные блоки по правилам списков.
+      if (cssKey) { const k = cssKey; cssKey = null; wc.removeInsertedCSS(k).catch(() => {}); }
+      const ab = this.ctx.settings().adblock;
+      if (ab.on && ab.cosmetic && /^https?:/.test(url)) {
+        let host = ''; try { host = new URL(url).hostname; } catch {}
+        if (host && !ab.allow.includes(host)) { const { css } = blocker.cosmeticFor(url); if (css) wc.insertCSS(css).then((k) => { cssKey = k; }).catch(() => {}); }
+      }
+    });
+    // Скриптлеты (анти-антиблокировщик и т.п.) запускаются, когда готов DOM главной страницы.
+    wc.on('dom-ready', () => {
+      const ab = this.ctx.settings().adblock, url = wc.getURL();
+      if (!ab.on || !ab.cosmetic || !/^https?:/.test(url)) return;
+      let host = ''; try { host = new URL(url).hostname; } catch {}
+      if (!host || ab.allow.includes(host)) return;
+      const { js } = blocker.cosmeticFor(url);
+      if (js) wc.executeJavaScript(js).catch(() => {});
+    });
     wc.on('will-navigate', (d) => { if (/^interia:/.test(d.url) && !wc.getURL().startsWith('interia:')) d.preventDefault(); });
     wc.setWindowOpenHandler(({ url, disposition }) => {
       if (/^(interia|file):/.test(url) && !wc.getURL().startsWith(url.split(':')[0] + ':')) return { action: 'deny' };
+      const ab = this.ctx.settings().adblock;
+      if (ab.on && url && blocker.shouldBlock(url, 'popup', wc.getURL())) return { action: 'deny' };
       const webPreferences = this.prefs(priv);
       if (disposition === 'new-window') return { action: 'allow', overrideBrowserWindowOptions: { webPreferences, autoHideMenuBar: true, width: 560, height: 700 } };
       return {
