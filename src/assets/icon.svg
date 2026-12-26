@@ -1,1 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="116" fill="#2b1541"/><path d="M116 420V236a140 140 0 0 1 280 0v184z" fill="#6f3bb0"/><path d="M168 420V240a88 88 0 0 1 176 0v180z" fill="#b98af5"/><path d="M220 420V244a36 36 0 0 1 72 0v176z" fill="#fbf4ff"/><path d="M220 420h72l64 92H156z" fill="#fbf4ff" opacity=".22"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3a1d5c"/>
+      <stop offset="1" stop-color="#1a0b2e"/>
+    </linearGradient>
+    <linearGradient id="star" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#f3e6ff"/>
+      <stop offset="0.45" stop-color="#c79bff"/>
+      <stop offset="1" stop-color="#7c3aed"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#d8b4fe" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#d8b4fe" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.7"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="268" r="210" fill="url(#glow)"/>
+  <path d="M256.0,92.0 L299.5,208.1 L423.4,213.6 L326.4,290.9 L359.5,410.4 L256.0,342.0 L152.5,410.4 L185.6,290.9 L88.6,213.6 L212.5,208.1 Z" fill="url(#star)" stroke="#f5e9ff" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M256,150 L286,236 L256,250 Z" fill="url(#shine)" opacity="0.55"/>
+  <circle cx="256" cy="268" r="34" fill="#ffffff" opacity="0.85"/>
+  <circle cx="256" cy="268" r="14" fill="#5b21b6"/>
+</svg>
