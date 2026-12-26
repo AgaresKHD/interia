@@ -1,10 +1,10 @@
 {
   "name": "interia",
   "productName": "Interia",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Фиолетовый браузер на Chromium",
   "main": "src/main/main.js",
-  "license": "MIT",
+  "license": "GPL-3.0",
   "private": true,
   "engines": {
     "node": ">=22.13.0"
