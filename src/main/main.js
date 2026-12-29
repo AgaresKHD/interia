@@ -11,6 +11,8 @@ const { needsTranslation, base } = require('./lang');
 const { smart } = require('./smart');
 const { wiki } = require('./wiki');
 const blocker = require('./blocker');
+const vpnSvc = require('./vpn-service');
+let vpn = null;
 const { swapLayout } = require('../shared/keys');
 const tools = require('./page-tools');
 const meteo = require('./weather');
@@ -147,7 +149,7 @@ function setupSession(ses) {
     if (u.pathname.startsWith('/assets/')) f = path.join(ROOT, 'assets', path.normalize(u.pathname.slice(8)).replace(/^(\.\.[\\/])+/, ''));
     else if (['/theme.js', '/pets.js'].includes(u.pathname)) f = path.join(ROOT, 'shared' + u.pathname);
     else if (u.pathname === '/wallpaper') f = path.join(store.dir(), 'wallpaper');
-    else if (['newtab', 'error', 'reader'].includes(u.host)) f = path.join(ROOT, 'pages', name === 'index.html' ? u.host + '.html' : name);
+    else if (['newtab', 'error', 'reader', 'assistant'].includes(u.host)) f = path.join(ROOT, 'pages', name === 'index.html' ? u.host + '.html' : name);
     if (!f || (!f.startsWith(ROOT) && !f.startsWith(store.dir())) || !fs.existsSync(f)) return new Response('Нет такой страницы', { status: 404 });
     return net.fetch(pathToFileURL(f).href);
   });
@@ -444,6 +446,7 @@ function registerUI() {
   onUI('update', (what) => { if (!updater) return { on: false }; if (['check', 'load', 'install'].includes(what)) updater[what](); return updater.state(); });
   onUI('cloud', async (what, ...a) => { if (!cloud) return { state: {} }; const f = Object.hasOwn(CLOUD, what) && cloud[CLOUD[what]]; const r = f ? await f(...a) : {}; return { ...r, state: cloud.state() }; });
   onUI('browser', (what) => browser[what === 'make' ? 'make' : 'state']());
+  onUI('vpn', (what, ...a) => (vpn && vpn[what] ? vpn[what](...a) : vpn ? vpn.state() : {}));
   onUI('adblock', (what) => ({ stats: () => blocker.stats(), update: () => blocker.updateLists() }[what]?.()));
   onUI('profile', (what, ...a) => {
     const me = profiles.state().id, DO = {
@@ -563,6 +566,9 @@ function registerPages() {
   // Стартовая страница и страница ошибки: только для interia://
   const own = (ch, f) => ipcMain.handle('own:' + ch, (e, ...a) => { const t = tabs.byWC(e.sender); if (!t || !e.senderFrame?.url.startsWith('interia://')) throw new Error('Нет доступа'); return f(t, ...a); });
   own('data', (t) => newtabData(t));
+  // Помощник «Юля Громова». Модель пока не подключена, поэтому ответ заранее задан.
+  own('assistant', () => ({ tokens: tokens(), name: 'Юля Громова', model: false }));
+  own('assistant-ask', () => ({ text: 'Пока я без подключённой модели, поэтому ответить по существу не могу. Как только её подключат, я смогу отвечать здесь.' }));
   own('reader', (t) => { const a = articles.get(t.id); if (a && a.url === t.url) return a; setImmediate(() => tabs.load(t, t.url)); return null; });
   own('reader-set', (_t, k, v) => { if (k === 'size') set('reader.size', Math.min(30, Math.max(14, +v || 19))); if (k === 'serif') set('reader.serif', !!v); });
   own('reader-close', (t) => tabs.leaveReader(t));
@@ -598,6 +604,7 @@ function createWindow() {
     saveSession: () => { store.read('session', {}); Object.assign(store.read('session', {}), tabs.snapshot()); store.save('session'); },
   });
   blocker.init(S, set, store.dir);
+  vpn = vpnSvc.init({ S, set });
   menus = makeMenus({ get win() { return win; }, get tabs() { return tabs; }, settings: S, set, toUI, toast, setPerm, permNames, blockElement, ...act });
   menus.application(); registerUI(); registerPages();
 
@@ -649,7 +656,7 @@ else {
     a ? cb(a.user, a.pass) : cb();
   });
   app.on('window-all-closed', () => app.quit());
-  app.on('before-quit', () => { quitting = true; });
+  app.on('before-quit', () => { quitting = true; vpn?.stop(); });
   let cleaned = false;
   app.on('will-quit', (e) => {
     store.flushAll();

@@ -1,5 +1,5 @@
 /* Правая панель: дизайн, выделение, общие, приватность, закладки, история, загрузки, заметки. */
-const SECTIONS = { tools: ['tools', 'Инструменты'], design: ['palette', 'Дизайн'], pet: ['cat', 'Питомец'], select: ['text-select', 'Выделенный текст'], general: ['settings-2', 'Общие'], account: ['user', 'Аккаунт'], privacy: ['shield-check', 'Приватность'], adblock: ['sparkles', 'Реклама'], bookmarks: ['bookmark', 'Закладки'], history: ['history', 'История'], downloads: ['download', 'Загрузки'], notes: ['notebook-pen', 'Заметки'], passwords: ['key', 'Пароли'], import: ['import', 'Перенос'] };
+const SECTIONS = { tools: ['tools', 'Инструменты'], design: ['palette', 'Дизайн'], pet: ['cat', 'Питомец'], select: ['text-select', 'Выделенный текст'], general: ['settings-2', 'Общие'], account: ['user', 'Аккаунт'], privacy: ['shield-check', 'Приватность'], vpn: ['globe', 'VPN'], adblock: ['sparkles', 'Реклама'], bookmarks: ['bookmark', 'Закладки'], history: ['history', 'История'], downloads: ['download', 'Загрузки'], notes: ['notebook-pen', 'Заметки'], passwords: ['key', 'Пароли'], import: ['import', 'Перенос'] };
 let petTimer, syncs = [], drawn = null, query = '';
 const get = (p) => p.split('.').reduce((o, k) => o[k], S);
 const syncPanel = () => syncs.forEach((f) => f());
@@ -154,6 +154,27 @@ const PAGES = {
       ruleBox, h('div', { className: 'two' }, btn('Сохранить правила', () => { set('adblock.custom', ruleBox.value); note.textContent = 'Правила сохранены'; })),
       H('Не блокировать на сайтах', 'shield-check'), siteList('adblock.allow', 'Сайтов-исключений нет. Добавить сайт можно через замок в адресной строке или через меню.'),
     ].map((x) => x);
+  },
+  vpn: () => {
+    const note = h('p', { className: 'hint' });
+    const ta = h('textarea', { className: 'f', rows: 3, placeholder: 'Вставьте ссылку-подписку', ariaLabel: 'Ссылка-подписка' });
+    const list = h('div');
+    const st = h('div', { className: 'it' });
+    const tog = h('input', { type: 'checkbox', className: 'sw', role: 'switch', onchange: async () => { tog.disabled = true; const r = await api.call('vpn', tog.checked ? 'connect' : 'disconnect'); tog.disabled = false; show(r); } });
+    const show = (r) => {
+      tog.checked = !!r.on;
+      note.textContent = r.error || (r.on ? 'Сервер: ' + r.active : r.hasSub ? 'Выберите сервер и включите VPN' : 'Добавьте ссылку-подписку');
+      st.replaceChildren(h('span', { className: 'bd' }, h('div', {}, r.on ? 'VPN включён' : 'VPN выключен'), h('small', {}, r.on ? 'Обычные вкладки идут через сервер' : 'Вкладки работают напрямую')));
+      list.replaceChildren(...r.servers.map((s) => h('label', { className: 'opt' }, h('span', {}, h('div', {}, s.name), h('small', { style: 'color:var(--muted)' }, s.protocol.toUpperCase())), h('input', { type: 'radio', name: 'vpn-srv', checked: s.i === r.pick, onchange: async () => show(await api.call('vpn', 'pick', s.i)) }))));
+    };
+    setTimeout(async () => show(await api.call('vpn', 'state')));
+    return [
+      H('VPN', 'globe'),
+      hint('Ссылка-подписка хранится в настройках Interia в зашифрованном виде и не передаётся никому, кроме ядра VPN на этом компьютере.'),
+      h('label', { className: 'opt' }, h('span', {}, 'Включить VPN'), tog), st,
+      ta, h('div', { className: 'two' }, btn('Сохранить подписку', async () => { const r = await api.call('vpn', 'setSub', ta.value); ta.value = ''; show(r); }), btn('Удалить подписку', async () => show(await api.call('vpn', 'setSub', '')), undefined, 'ghost')),
+      list, note,
+    ];
   },
   privacy: () => [
     sw('Открывать сайты только по HTTPS', 'privacy.httpsOnly'), sw('Просить сайты не продавать мои данные', 'privacy.gpc'), sw('Удалять историю и куки при выходе', 'privacy.clearOnExit'),

@@ -1,0 +1,22 @@
+*{box-sizing:border-box;margin:0}html,body{height:100%}
+body{background:var(--frame,#231534);color:var(--text,#f3ecff);font:15px/1.5 Onest,system-ui,sans-serif;display:flex;justify-content:center;visibility:hidden}
+body.ready{visibility:visible}[hidden]{display:none!important}
+main{width:min(720px,100%);height:100%;display:flex;flex-direction:column;padding:28px clamp(16px,4vw,40px);gap:16px}
+#head{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:18px;background:var(--raise,rgb(255 255 255/.06));border:1px solid var(--line,rgb(255 255 255/.12))}
+#av{width:52px;height:52px;border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--accent,#c58cff),var(--hover,#6d3fa6));box-shadow:0 0 0 3px var(--surface,#2d1c47),0 6px 18px -6px var(--accent,#c58cff);display:grid;place-items:center;color:#fff;font-weight:700;font-size:20px}
+#av::after{content:'Ю';}
+h1{font-size:18px;font-weight:650}
+#state{font-size:13px;color:var(--muted,#b9a8d6)}
+#log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:8px 2px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.m{max-width:80%;padding:10px 14px;border-radius:16px;white-space:pre-wrap;word-wrap:break-word;animation:in .25s ease-out both}
+.m.bot{align-self:flex-start;background:var(--surface,#2d1c47);border:1px solid var(--line,rgb(255 255 255/.1));border-bottom-left-radius:6px}
+.m.me{align-self:flex-end;background:linear-gradient(135deg,var(--accent,#c58cff),var(--hover,#7c4bb8));color:#fff;border-bottom-right-radius:6px}
+.m small{display:block;font-size:12px;opacity:.7;margin-bottom:2px}
+#form{display:flex;gap:10px;align-items:flex-end;padding:10px;border-radius:18px;background:var(--raise,rgb(255 255 255/.06));border:1px solid var(--line,rgb(255 255 255/.12))}
+#text{flex:1;resize:none;max-height:160px;background:transparent;border:0;outline:0;color:inherit;font:inherit;padding:8px 10px}
+#text::placeholder{color:var(--muted,#b9a8d6)}
+#send{border:0;border-radius:12px;padding:9px 16px;background:var(--accent,#c58cff);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+#send:disabled{opacity:.5;cursor:default}
+#send:focus-visible,#text:focus-visible{outline:2px solid var(--accent,#c58cff);outline-offset:2px}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.m{animation:none}}

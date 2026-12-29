@@ -2,7 +2,8 @@
 // На странице входа Google к нему добавлено Interia/<версия>, и это важно:
 //  - без добавки Google проверяет, настоящий ли это Chrome, не верит и пишет «браузер небезопасен»;
 //  - со словом Electron он даёт упрощённую страницу (WebLiteSignIn), которая после почты пишет «JavaScript отключён».
-const HONEST = new Set(['accounts.google.com', 'accounts.youtube.com']);
+const HONEST = new Set(['accounts.google.com', 'accounts.youtube.com', 'store.steampowered.com', 'steamcommunity.com', 'login.steampowered.com']);
+// Steam сам решает, как назвать браузер, по строке User-Agent. Для его сайтов тоже отдаём имя Interia.
 let real = '', plain = '', stock = '';
 function setup(ua, version) {
   stock = ua; plain = ua.replace(/\s(Electron|interia)\/\S+/gi, '').replace(/Chrome\/(\d+)[\d.]+/, 'Chrome/$1.0.0.0');

@@ -4,7 +4,7 @@ const call = (ch, ...a) => ipcRenderer.invoke('page:' + ch, ...a);
 if (location.protocol === 'interia:') {
   const own = (ch, ...a) => ipcRenderer.invoke('own:' + ch, ...a);
   contextBridge.exposeInMainWorld('interiaPage', {
-    data: () => own('data'), go: (q) => own('go', q), shortcuts: (l) => own('shortcuts', l), tasks: (l) => own('tasks', l), timer: (w) => own('timer', w), pet: () => own('pet'), weather: () => own('weather'), city: (n) => own('city', n), reader: () => own('reader'), readerSet: (k, v) => own('reader-set', k, v), readerClose: () => own('reader-close'), retry: (h) => own('retry', h), back: () => own('back'),
+    data: () => own('data'), assistant: () => own('assistant'), assistantAsk: (q) => own('assistant-ask', String(q).slice(0, 2000)), go: (q) => own('go', q), shortcuts: (l) => own('shortcuts', l), tasks: (l) => own('tasks', l), timer: (w) => own('timer', w), pet: () => own('pet'), weather: () => own('weather'), city: (n) => own('city', n), reader: () => own('reader'), readerSet: (k, v) => own('reader-set', k, v), readerClose: () => own('reader-close'), retry: (h) => own('retry', h), back: () => own('back'),
     onData: (f) => { ipcRenderer.on('newtab:data', (_e, d) => f(d)); },
   });
 }

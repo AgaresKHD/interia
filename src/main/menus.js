@@ -17,7 +17,7 @@ module.exports = function menus(ctx) {
     Menu.setApplicationMenu(Menu.buildFromTemplate([
       ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
       { label: 'Файл', submenu: [
-        act('Новая вкладка', 'CmdOrCtrl+T', () => T().create()), act('Приватная вкладка', 'CmdOrCtrl+Shift+N', () => T().create(null, { private: true })),
+        act('Новая вкладка', 'CmdOrCtrl+T', () => T().create()), act('Юля Громова (помощник)', undefined, () => T().create('interia://assistant/')), act('Приватная вкладка', 'CmdOrCtrl+Shift+N', () => T().create(null, { private: true })),
         act('Вернуть закрытую', 'CmdOrCtrl+Shift+T', () => T().reopen()), act('Закрыть вкладку', 'CmdOrCtrl+W', () => T().active && T().close(T().activeId)),
         SEP, act('Печать', 'CmdOrCtrl+P', () => T().active?.view.webContents.print()), act('Снимок страницы', 'CmdOrCtrl+Shift+S', () => ctx.shot()),
         ...nums, alias('CmdOrCtrl+F4', () => T().close(T().activeId)),

@@ -19,6 +19,7 @@ const DEFAULTS = {
   },
   general: { engine: 'google', suggest: true, startup: 'restore', home: '', askDownload: false, update: true },
   privacy: { httpsOnly: false, gpc: true, clearOnExit: false, perms: {} },
+  vpn: { on: false, sub: '', pick: 0 },
   adblock: { on: true, cosmetic: true, lists: { easylist: true, easyprivacy: true, ruadlist: true, counters: false, annoy: true, antiadblock: true }, custom: '', allow: [], updated: '' },
   passwords: { ask: true, fill: true, never: [] },
   dark: { sites: [] },
